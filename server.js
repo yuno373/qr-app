@@ -2,76 +2,52 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-
 const PORT = process.env.PORT || 3000;
 const MAX_BYTES = 200 * 1024 * 1024;
-const DIR = path.join(require('os').tmpdir(), 'qr-uploads');
-fs.mkdirSync(DIR, { recursive: true });
-const files = new Map();
-
-function cleanup() {
-  const now = Date.now();
-  for (const [id, f] of files) {
-    if (f.expiresAt <= now) { fs.rm(f.filePath, { force: true }, () => {}); files.delete(id); }
-  }
-}
-setInterval(cleanup, 60 * 1000).unref();
-
+const PART_BYTES = 40 * 1024 * 1024;
+const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
+const SB_KEY = process.env.SUPABASE_SECRET_KEY || '';
+const BUCKET = 'qr-files';
 const index = fs.readFileSync(path.join(__dirname, 'index.html'));
-
-const server = http.createServer((req, res) => {
+function sbHeaders(extra) { return Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }, extra || {}); }
+async function sbFetch(p, opts) { const r = await fetch(SB_URL + p, opts); if (!r.ok) throw new Error(p + ' -> ' + r.status + ' ' + (await r.text()).slice(0, 200)); return r; }
+async function uploadPart(id, i, buf) { await sbFetch('/storage/v1/object/' + BUCKET + '/' + id + '/' + i, { method: 'POST', headers: sbHeaders({ 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' }), body: buf }); }
+async function deleteFile(id, parts) { const prefixes = []; for (let i = 0; i < parts; i++) prefixes.push(id + '/' + i); try { await sbFetch('/storage/v1/object/' + BUCKET, { method: 'DELETE', headers: sbHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ prefixes }) }); } catch (e) { console.error(e.message); } try { await sbFetch('/rest/v1/qr_files?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: sbHeaders() }); } catch (e) { console.error(e.message); } }
+async function cleanup() { if (!SB_URL || !SB_KEY) return; try { const r = await sbFetch('/rest/v1/qr_files?expires_at=lt.' + Date.now() + '&select=id,parts&limit=50', { headers: sbHeaders() }); const rows = await r.json(); for (const row of rows) await deleteFile(row.id, row.parts || 1); } catch (e) { console.error(e.message); } }
+setInterval(cleanup, 10 * 60 * 1000).unref(); cleanup();
+const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-    return res.end(index);
-  }
+  if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(index); }
   if (req.method === 'POST' && url.pathname === '/upload') {
+    if (!SB_URL || !SB_KEY) { res.writeHead(500, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'storage not configured' })); }
     const name = (url.searchParams.get('name') || 'file').slice(0, 200);
     const type = (url.searchParams.get('type') || 'application/octet-stream').slice(0, 100);
     const lifeMin = Math.min(Math.max(parseInt(url.searchParams.get('life') || '60', 10) || 60, 1), 10080);
     const id = crypto.randomBytes(9).toString('base64url');
-    const filePath = path.join(DIR, id);
-    const out = fs.createWriteStream(filePath);
-    let size = 0; let aborted = false;
-    req.on('data', (chunk) => {
-      size += chunk.length;
-      if (size > MAX_BYTES && !aborted) {
-        aborted = true;
-        out.destroy(); fs.rm(filePath, { force: true }, () => {});
-        res.writeHead(413, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'file too large' }));
-        req.destroy();
-      }
-    });
-    req.pipe(out);
-    out.on('finish', () => {
-      if (aborted) return;
+    let size = 0, parts = 0, chunks = [], chunksLen = 0, failed = false;
+    const flush = async () => { if (!chunksLen && parts > 0) return; const buf = Buffer.concat(chunks, chunksLen); chunks = []; chunksLen = 0; await uploadPart(id, parts, buf); parts++; };
+    try {
+      for await (const chunk of req) { size += chunk.length; if (size > MAX_BYTES) { failed = true; break; } chunks.push(chunk); chunksLen += chunk.length; if (chunksLen >= PART_BYTES) await flush(); }
+      if (failed) { await deleteFile(id, parts); res.writeHead(413, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'file too large' })); }
+      await flush();
       const expiresAt = Date.now() + lifeMin * 60 * 1000;
-      files.set(id, { name, type, expiresAt, filePath });
+      await sbFetch('/rest/v1/qr_files', { method: 'POST', headers: sbHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }), body: JSON.stringify({ id, name, type, parts, size, expires_at: expiresAt }) });
       const proto = req.headers['x-forwarded-proto'] || 'http';
-      const host = req.headers.host;
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ url: proto + '://' + host + '/f/' + id, expiresAt }));
-    });
-    out.on('error', () => { if (!res.headersSent) { res.writeHead(500); res.end('{}'); } });
-    return;
+      return res.end(JSON.stringify({ url: proto + '://' + req.headers.host + '/f/' + id, expiresAt }));
+    } catch (e) { console.error(e.message); await deleteFile(id, parts).catch(() => {}); if (!res.headersSent) { res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'upload failed' })); } return; }
   }
   if (req.method === 'GET' && url.pathname.startsWith('/f/')) {
     const id = url.pathname.slice(3);
-    const f = files.get(id);
-    if (!f || f.expiresAt <= Date.now()) {
-      res.writeHead(410, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end('<!doctype html><html lang="ja"><meta charset="utf-8"><title>期限切れ</title><body style="font-family:sans-serif;padding:2rem"><h1>このリンクは期限切れです</h1><p>ファイルは期限が来ると自動削除されます。もう一度QRコードを作成してください。</p></body></html>');
-    }
-    res.writeHead(200, {
-      'Content-Type': f.type,
-      'Content-Disposition': "inline; filename*=UTF-8''" + encodeURIComponent(f.name),
-      'Cache-Control': 'private, max-age=0',
-      'X-Content-Type-Options': 'nosniff'
-    });
-    return fs.createReadStream(f.filePath).pipe(res);
+    try {
+      const r = await sbFetch('/rest/v1/qr_files?id=eq.' + encodeURIComponent(id) + '&select=*', { headers: sbHeaders() });
+      const rows = await r.json(); const f = rows[0];
+      if (!f || Number(f.expires_at) <= Date.now()) { if (f) deleteFile(f.id, f.parts || 1); res.writeHead(410, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end('<!doctype html><html lang="ja"><meta charset="utf-8"><title>期限切れ</title><body style="font-family:sans-serif;padding:2rem"><h1>このリンクは期限切れです</h1><p>ファイルは期限が来ると自動削除されます。もう一度QRコードを作成してください。</p></body></html>'); }
+      res.writeHead(200, { 'Content-Type': f.type || 'application/octet-stream', 'Content-Length': Number(f.size), 'Content-Disposition': "inline; filename*=UTF-8''" + encodeURIComponent(f.name || 'file'), 'Cache-Control': 'private, max-age=0', 'X-Content-Type-Options': 'nosniff' });
+      for (let i = 0; i < (f.parts || 1); i++) { const pr = await sbFetch('/storage/v1/object/' + BUCKET + '/' + id + '/' + i, { headers: sbHeaders() }); res.write(Buffer.from(await pr.arrayBuffer())); }
+      return res.end();
+    } catch (e) { console.error(e.message); if (!res.headersSent) { res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Error'); } else res.end(); return; }
   }
-  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Not found');
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Not found');
 });
 server.listen(PORT, () => console.log('listening on', PORT));
