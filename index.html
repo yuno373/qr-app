@@ -261,7 +261,7 @@
           <!-- ===== file panel ===== -->
           <section class="card" id="panel-file" role="tabpanel" aria-labelledby="tab-file">
             <h2>PDF・画像などをアップロード</h2>
-            <p class="hint">ファイルは一時保存され、約60分で自動的に削除されます。最大50MBまで。</p>
+            <p class="hint">ファイルは一時保存され、約60分で自動的に削除されます。最大200MBまで。</p>
 
             <div class="drop" id="drop">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
@@ -388,7 +388,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         "use strict";
         qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
 
-        var MAX_BYTES = 50 * 1024 * 1024;
+        var MAX_BYTES = 200 * 1024 * 1024;
         var LIFE_MS = 60 * 60 * 1000;
 
         var $ = function (id) { return document.getElementById(id); };
@@ -606,7 +606,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           setStatus("");
           if (!file) return;
           if (file.size > MAX_BYTES) {
-            setStatus("ファイルが大きすぎます（最大50MB）。このファイルは " + fmtSize(file.size) + " です。", "err");
+            setStatus("ファイルが大きすぎます（最大200MB）。このファイルは " + fmtSize(file.size) + " です。", "err");
             return;
           }
           if (file.size === 0) {
