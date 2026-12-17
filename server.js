@@ -182,6 +182,11 @@ res.writeHead(200, { 'Content-Type': 'application/json' });
 return res.end(JSON.stringify({ ok: false }));
 } catch (e) { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: false })); }
 }
+if (req.method === 'GET' && url.pathname === '/api/judge-pending') {
+const pend = [...judges.values()].filter(j => j.status === 'pending');
+res.writeHead(200, { 'Content-Type': 'application/json' });
+return res.end(JSON.stringify({ pending: pend.length, latest: pend.length ? Math.max(...pend.map(j => j.at)) : 0 }));
+}
 if (req.method === 'GET' && url.pathname.startsWith('/api/judge-status/')) {
 const j = judges.get(url.pathname.slice(18));
 res.writeHead(200, { 'Content-Type': 'application/json' });
