@@ -48,7 +48,18 @@
 #auth{background:#fff;border:1px solid #e5eaf1;border-radius:20px;padding:1.6rem;box-shadow:0 6px 24px rgba(0,0,0,.08)}
 #auth input{padding:.8rem;border:2px solid #e5eaf1;border-radius:12px;font-size:1.1rem;width:55%}
 #auth button{padding:.8rem 1.4rem;border:none;border-radius:12px;background:#3b82f6;color:#fff;font-weight:700;font-size:1rem}
+#stage3 .pvbtn{flex:none;border:none;background:#eef2f7;color:#1c2430;font-weight:700;padding:.55rem .9rem;border-radius:99px;cursor:pointer;font-size:.85rem}
+#stage3 .pvbtn:active{background:#dde6f0}
+#pv{position:fixed;inset:0;background:rgba(10,15,25,.92);display:none;z-index:50;flex-direction:column}
+#pv .bar2{display:flex;align-items:center;gap:.8rem;padding:.9rem 1rem;color:#fff}
+#pv .bar2 .t{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pv .bar2 button,#pv .bar2 a{border:none;background:rgba(255,255,255,.15);color:#fff;font-weight:700;padding:.55rem 1rem;border-radius:99px;cursor:pointer;text-decoration:none;font-size:.9rem}
+#pv .body{flex:1;display:flex;align-items:center;justify-content:center;padding:0 1rem 1.2rem;min-height:0}
+#pv img,#pv video{max-width:100%;max-height:100%;border-radius:12px;background:#000}
+#pv iframe{width:100%;height:100%;border:none;border-radius:12px;background:#fff}
+#pv .none{color:#cbd5e1;text-align:center}
 </style>
+<div id="pv"><div class="bar2"><span class="t" id="pvname"></span><a id="pvopen" target="_blank">開く</a><button onclick="closePv()">閉じる</button></div><div class="body" id="pvbody"></div></div>
 <script>
 // ---- stage1: invisible ink "VIVANT" ----
 const TEMPLATES={
@@ -228,8 +239,25 @@ function render(data){
     +'<div class="icon">'+iconFor(f)+'</div>'
     +'<div class="meta"><div class="name"><a href="/f/'+f.id+'" target="_blank">'+f.name.replace(/</g,'&lt;')+'</a></div>'
     +'<div class="sub">'+fmt(Number(f.size))+' ・ 期限 '+new Date(exp).toLocaleString('ja-JP')+'</div></div>'
+    +'<button class="pvbtn" onclick="preview(\''+f.id+'\')">プレビュー</button>'
     +'<span class="badge'+(left<3600000?' soon':'')+'">'+remain(left)+'</span></div>';
   }).join('')||'<p class="empty">保存データはありません</p>';
+}
+function preview(id){
+  const f=files.find(x=>x.id===id);if(!f)return;
+  const url='/f/'+f.id,t=f.type||'';
+  document.getElementById('pvname').textContent=f.name;
+  document.getElementById('pvopen').href=url;
+  const body=document.getElementById('pvbody');
+  if(t.startsWith('image/'))body.innerHTML='<img src="'+url+'">';
+  else if(t.startsWith('video/'))body.innerHTML='<video src="'+url+'" controls autoplay playsinline></video>';
+  else if(t.startsWith('audio/'))body.innerHTML='<audio src="'+url+'" controls autoplay style="width:90%"></audio>';
+  else body.innerHTML='<iframe src="'+url+'"></iframe>';
+  document.getElementById('pv').style.display='flex';
+}
+function closePv(){
+  document.getElementById('pv').style.display='none';
+  document.getElementById('pvbody').innerHTML='';
 }
 async function load(){const r=await fetch('/api/files?'+authQ);render(await r.json());}
 async function del(all){
