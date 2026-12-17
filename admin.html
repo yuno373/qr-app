@@ -3,7 +3,7 @@
 <div id="stage1" style="position:fixed;inset:0;background:#fff;touch-action:none"><canvas id="pad" style="width:100%;height:100%;display:block;touch-action:none"></canvas></div>
 <div id="stage2" style="display:none;position:fixed;inset:0;background:#000">
 <video id="cam" autoplay playsinline style="width:100%;height:100%;object-fit:cover"></video>
-<div style="position:absolute;inset:12% 5%;border:3px solid #4caf50;border-radius:12px;pointer-events:none"></div>
+<div style="position:absolute;inset:12% 5%;border:3px solid #4caf50;border-radius:12px;pointer-events:none"></div><div id="dbg" style="position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#fff;font-size:15px;text-shadow:0 1px 3px #000"></div>
 </div>
 <div id="stage3" style="display:none;max-width:800px;margin:2rem auto;padding:0 1rem">
 <div id="auth"><p>パスワードを入れてください。</p>
@@ -182,17 +182,18 @@ async function toStage2(){
     document.getElementById('cam').srcObject=st;
   }catch(e){return;}
   const timer=setInterval(async()=>{
-    let best=99,bestF=null,passed=null;
+    let best=999,bestF=null,passed=null,bestD=null;
     for(const f of hashVariants()){
       try{
         const r=await fetch('/api/checkhash?hash='+f.hash+'&hash2='+f.hash2+'&col='+encodeURIComponent(f.col));
         const d=await r.json();
         const score=(d.dist||99)+(d.dist2||999)/4+(d.colDist||99);
-        if(score<best){best=score;bestF=f;}
+        if(score<best){best=score;bestF=f;bestD=d;}
         if(d.ok){passed=f;break;}
       }catch(e){}
     }
     if(frame)frame.style.borderColor=best<=55?'#ffeb3b':'#4caf50';
+    const dbg=document.getElementById('dbg');if(dbg&&bestD)dbg.textContent=bestD.dist+' / '+bestD.dist2+' / '+bestD.colDist;
     if(passed){
       clearInterval(timer);goodHash=passed.hash;goodHash2=passed.hash2;goodCol=passed.col;
       const v=document.getElementById('cam');if(v.srcObject)v.srcObject.getTracks().forEach(t=>t.stop());
