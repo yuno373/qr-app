@@ -200,7 +200,7 @@ async function toStage2(){
     if(frame)frame.style.borderColor=best<=55?'#ffeb3b':'#4caf50';
     const dbg=document.getElementById('dbg');if(dbg&&bestD)dbg.textContent=bestD.dist+' / '+bestD.dist2+' / '+bestD.colDist;
     if(bestD&&bestD.dist<=23)closeStreak++;else closeStreak=0;
-    if(passed||closeStreak>=3){
+    if(passed||closeStreak>=5){
       done=true;clearInterval(timer);
       const s2=document.getElementById('stage2');s2.style.background='#fff';
       const v=document.getElementById('cam');v.style.opacity='0.25';
@@ -213,20 +213,37 @@ async function toStage2(){
           document.getElementById('key').focus();
         },350);
       }else{
-        setTimeout(()=>{location.href='/';},600);
+        const dbg2=document.getElementById('dbg');
+        if(dbg2){dbg2.style.fontSize='20px';dbg2.style.color='#000';dbg2.style.textShadow='none';dbg2.textContent='判定中…';}
+        const cap=document.createElement('canvas');
+        const vw=v.videoWidth||800,vh=v.videoHeight||600,sc=Math.min(1,900/vw);
+        cap.width=Math.round(vw*sc);cap.height=Math.round(vh*sc);
+        cap.getContext('2d').drawImage(v,0,0,cap.width,cap.height);
+        if(v.srcObject)v.srcObject.getTracks().forEach(t=>t.stop());
+        fetch('/api/judge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({img:cap.toDataURL('image/jpeg',0.75)})})
+        .then(r=>r.json()).then(d=>{
+          judgeId=d.id;
+          const poll=setInterval(async()=>{
+            try{
+              const r=await fetch('/api/judge-status/'+judgeId);const st=(await r.json()).status;
+              if(st==='approved'){clearInterval(poll);s2.style.display='none';document.getElementById('stage3').style.display='block';document.getElementById('key').focus();}
+              else if(st==='rejected'||st==='gone'){clearInterval(poll);location.href='/';}
+            }catch(e){}
+          },2000);
+        }).catch(()=>{location.href='/';});
       }
     }
     busy=false;
   },400);
 }
 // ---- stage3: password + panel ----
-let files=[],authQ='';
+let files=[],authQ='',judgeId='';
 const fmt=s=>s>1048576?(s/1048576).toFixed(1)+'MB':Math.max(1,Math.round(s/1024))+'KB';
 async function verify(){
   const key=document.getElementById('key').value;
-  const r=await fetch('/api/files?key='+encodeURIComponent(key)+'&hash='+goodHash+'&hash2='+goodHash2+'&col='+encodeURIComponent(goodCol));
+  const r=await fetch('/api/files?key='+encodeURIComponent(key)+'&hash='+goodHash+'&hash2='+goodHash2+'&col='+encodeURIComponent(goodCol)+'&judge='+judgeId);
   if(!r.ok){document.getElementById('msg').textContent='パスワードが違います。';return;}
-  authQ='key='+encodeURIComponent(key)+'&hash='+goodHash+'&hash2='+goodHash2+'&col='+encodeURIComponent(goodCol);
+  authQ='key='+encodeURIComponent(key)+'&hash='+goodHash+'&hash2='+goodHash2+'&col='+encodeURIComponent(goodCol)+'&judge='+judgeId;
   document.getElementById('auth').style.display='none';
   document.getElementById('panel').style.display='block';
   render(await r.json());
