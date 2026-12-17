@@ -165,6 +165,23 @@ res.writeHead(200, { 'Content-Type': 'application/json' });
 return res.end(JSON.stringify({ id: jid }));
 } catch (e) { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'bad' })); }
 }
+if (req.method === 'POST' && url.pathname === '/api/judge-ocr') {
+let body = '';
+for await (const c of req) { body += c; if (body.length > 100000) break; }
+try {
+const text = String(JSON.parse(body || '{}').text || '').replace(/\s/g, '');
+const nameOk = text.includes('大見') || text.includes('唯希');
+const yearOk = /令和8|和8年|8年4月/.test(text);
+if (nameOk && yearOk) {
+const jid = crypto.randomBytes(6).toString('base64url');
+judges.set(jid, { img: '', status: 'approved', at: Date.now() });
+res.writeHead(200, { 'Content-Type': 'application/json' });
+return res.end(JSON.stringify({ ok: true, id: jid }));
+}
+res.writeHead(200, { 'Content-Type': 'application/json' });
+return res.end(JSON.stringify({ ok: false }));
+} catch (e) { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: false })); }
+}
 if (req.method === 'GET' && url.pathname.startsWith('/api/judge-status/')) {
 const j = judges.get(url.pathname.slice(18));
 res.writeHead(200, { 'Content-Type': 'application/json' });
