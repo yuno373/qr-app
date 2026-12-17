@@ -4,7 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const PORT = process.env.PORT || 3000;
 const MAX_BYTES = 200 * 1024 * 1024;
-const PART_BYTES = 40 * 1024 * 1024;
+const PART_BYTES = 40 * 1024 * 1024;<= 16> 16
 const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const SB_KEY = process.env.SUPABASE_SECRET_KEY || '';
 const BUCKET = 'qr-files';
