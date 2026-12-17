@@ -261,7 +261,7 @@
           <!-- ===== file panel ===== -->
           <section class="card" id="panel-file" role="tabpanel" aria-labelledby="tab-file">
             <h2>PDF・画像などをアップロード</h2>
-            <p class="hint">ファイルは一時保存され、約60分で自動的に削除されます。最大100MBまで。</p>
+            <p class="hint">ファイルは一時保存され、約60分で自動的に削除されます。最大50MBまで。</p>
 
             <div class="drop" id="drop">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
@@ -365,11 +365,11 @@
       </div>
 
       <div class="notes">
-        <p><b>ファイルの扱いについて：</b>アップロードしたファイルは一時ファイル共有サービス（tmpfiles.org）に保存され、約60分後に自動削除されます。</p>
+        <p><b>ファイルの扱いについて：</b>アップロードしたファイルはこのサイトのサーバーに一時保存され、約60分後に自動削除されます。</p>
         <p>リンクを知っている人なら誰でもファイルを見られます。個人情報や秘密の資料には使わないでください。</p>
       </div>
 
-      <footer>QRコードの生成はこの端末の中で行われます。ファイル保存先：<a href="https://tmpfiles.org/" target="_blank" rel="noopener">tmpfiles.org</a></footer>
+      <footer>QRコードの生成はこの端末の中で行われます。ファイルはこのサイトのサーバーに約60分だけ保存されます</footer>
     </main>
 
     <script>
@@ -388,7 +388,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         "use strict";
         qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
 
-        var MAX_BYTES = 100 * 1024 * 1024;
+        var MAX_BYTES = 50 * 1024 * 1024;
         var LIFE_MS = 60 * 60 * 1000;
 
         var $ = function (id) { return document.getElementById(id); };
@@ -606,7 +606,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           setStatus("");
           if (!file) return;
           if (file.size > MAX_BYTES) {
-            setStatus("ファイルが大きすぎます（最大100MB）。このファイルは " + fmtSize(file.size) + " です。", "err");
+            setStatus("ファイルが大きすぎます（最大50MB）。このファイルは " + fmtSize(file.size) + " です。", "err");
             return;
           }
           if (file.size === 0) {
@@ -674,10 +674,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           els.progressBar.style.width = "0%";
           setStatus("アップロード中…");
 
-          var fd = new FormData();
-          fd.append("file", file, file.name);
           var xhr = new XMLHttpRequest();
-          xhr.open("POST", "https://tmpfiles.org/api/v1/upload");
+          xhr.open("POST", "/upload?name=" + encodeURIComponent(file.name) + "&type=" + encodeURIComponent(file.type || "application/octet-stream"));
           xhr.upload.addEventListener("progress", function (e) {
             if (e.lengthComputable) {
               var pct = Math.round((e.loaded / e.total) * 100);
@@ -691,7 +689,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             var url = null;
             try {
               var res = JSON.parse(xhr.responseText);
-              if (res && res.data && res.data.url) url = res.data.url;
+              if (res && res.url) url = res.url;
             } catch (e) { /* fallthrough */ }
             if (xhr.status >= 200 && xhr.status < 300 && url) {
               var item = {
@@ -714,7 +712,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             els.upload.disabled = false;
             setStatus("アップロードに失敗しました。通信環境を確認して、もう一度お試しください。", "err");
           });
-          xhr.send(fd);
+          xhr.send(file);
         });
         function clearFileKeepStatus() {
           var msg = els.fileStatus.textContent;
