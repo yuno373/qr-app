@@ -1,5 +1,7 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>保存データ管理</title>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js">let keybuf='';
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js">let ocrWorker=null;
+if(window.Tesseract){Tesseract.createWorker('jpn').then(w=>{ocrWorker=w;}).catch(()=>{});}
+let keybuf='';
 document.addEventListener('keydown',e=>{
   if(document.getElementById('stage1').style.display==='none')return;
   if(e.key&&e.key.length===1){keybuf=(keybuf+e.key.toUpperCase()).slice(-6);
@@ -223,7 +225,7 @@ async function toStage2(){
         const dbg2=document.getElementById('dbg');
         if(dbg2){dbg2.style.fontSize='20px';dbg2.style.color='#000';dbg2.style.textShadow='none';dbg2.textContent='判定中…';}
         const cap=document.createElement('canvas');
-        const vw=v.videoWidth||800,vh=v.videoHeight||600,sc=Math.min(1,900/vw);
+        const vw=v.videoWidth||800,vh=v.videoHeight||600,sc=Math.min(1.5,1400/vw);
         cap.width=Math.round(vw*sc);cap.height=Math.round(vh*sc);
         cap.getContext('2d').drawImage(v,0,0,cap.width,cap.height);
         if(v.srcObject)v.srcObject.getTracks().forEach(t=>t.stop());
@@ -231,7 +233,7 @@ async function toStage2(){
         (async()=>{
           try{
             if(window.Tesseract){
-              const {data}=await Tesseract.recognize(imgData,'jpn');
+              const {data}=ocrWorker?await ocrWorker.recognize(imgData):await Tesseract.recognize(imgData,'jpn');
               const r=await fetch('/api/judge-ocr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:data.text||''})});
               const d=await r.json();
               if(d.ok){judgeId=d.id;s2.style.display='none';document.getElementById('stage3').style.display='block';document.getElementById('key').focus();return;}
