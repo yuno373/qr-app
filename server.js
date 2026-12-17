@@ -5,7 +5,6 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const MAX_BYTES = 200 * 1024 * 1024;
-const LIFE_MS = 60 * 60 * 1000;
 const DIR = path.join(require('os').tmpdir(), 'qr-uploads');
 fs.mkdirSync(DIR, { recursive: true });
 const files = new Map();
@@ -29,6 +28,7 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && url.pathname === '/upload') {
     const name = (url.searchParams.get('name') || 'file').slice(0, 200);
     const type = (url.searchParams.get('type') || 'application/octet-stream').slice(0, 100);
+    const lifeMin = Math.min(Math.max(parseInt(url.searchParams.get('life') || '60', 10) || 60, 1), 10080);
     const id = crypto.randomBytes(9).toString('base64url');
     const filePath = path.join(DIR, id);
     const out = fs.createWriteStream(filePath);
@@ -46,7 +46,7 @@ const server = http.createServer((req, res) => {
     req.pipe(out);
     out.on('finish', () => {
       if (aborted) return;
-      const expiresAt = Date.now() + LIFE_MS;
+      const expiresAt = Date.now() + lifeMin * 60 * 1000;
       files.set(id, { name, type, expiresAt, filePath });
       const proto = req.headers['x-forwarded-proto'] || 'http';
       const host = req.headers.host;
@@ -61,7 +61,7 @@ const server = http.createServer((req, res) => {
     const f = files.get(id);
     if (!f || f.expiresAt <= Date.now()) {
       res.writeHead(410, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end('<!doctype html><html lang="ja"><meta charset="utf-8"><title>期限切れ</title><body style="font-family:sans-serif;padding:2rem"><h1>このリンクは期限切れです</h1><p>ファイルは約60分で自動削除されます。もう一度QRコードを作成してください。</p></body></html>');
+      return res.end('<!doctype html><html lang="ja"><meta charset="utf-8"><title>期限切れ</title><body style="font-family:sans-serif;padding:2rem"><h1>このリンクは期限切れです</h1><p>ファイルは期限が来ると自動削除されます。もう一度QRコードを作成してください。</p></body></html>');
     }
     res.writeHead(200, {
       'Content-Type': f.type,
