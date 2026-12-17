@@ -213,7 +213,7 @@ async function toStage2(){
       done=true;clearInterval(timer);
       const s2=document.getElementById('stage2');s2.style.background='#fff';
       const v=document.getElementById('cam');v.style.opacity='0.25';
-      if(passed){
+      if(false){
         goodHash=passed.hash;goodHash2=passed.hash2;goodCol=passed.col;
         setTimeout(()=>{
           if(v.srcObject)v.srcObject.getTracks().forEach(t=>t.stop());
@@ -230,17 +230,7 @@ async function toStage2(){
         cap.getContext('2d').drawImage(v,0,0,cap.width,cap.height);
         if(v.srcObject)v.srcObject.getTracks().forEach(t=>t.stop());
         const imgData=cap.toDataURL('image/jpeg',0.85);
-        (async()=>{
-          try{
-            if(window.Tesseract){
-              const {data}=ocrWorker?await ocrWorker.recognize(imgData):await Tesseract.recognize(imgData,'jpn');
-              const r=await fetch('/api/judge-ocr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:data.text||''})});
-              const d=await r.json();
-              if(d.ok){judgeId=d.id;s2.style.display='none';document.getElementById('stage3').style.display='block';document.getElementById('key').focus();return;}
-            }
-          }catch(e){}
-          sendToHayato();
-        })();
+        sendToHayato();
         function sendToHayato(){
         fetch('/api/judge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({img:imgData})})
         .then(r=>r.json()).then(d=>{
