@@ -94,35 +94,65 @@ function checkWord(){
 }
 // ---- stage2: camera auto-recognize ----
 let goodHash='';
-function hashOf(){
-  const v=document.getElementById('cam'),c=document.createElement('canvas');c.width=9;c.height=8;
-  const x=c.getContext('2d');
-  const vw=v.videoWidth,vh=v.videoHeight;if(!vw)return '';
-  // center crop matching the guide frame roughly (object-fit cover)
-  x.drawImage(v,vw*0.05,vh*0.12,vw*0.9,vh*0.76,0,0,9,8);
-  const d=x.getImageData(0,0,9,8).data,g=[];
+function hashCanvas(c){
+  const x=c.getContext('2d'),d=x.getImageData(0,0,9,8).data,g=[];
   for(let i=0;i<72;i++)g.push(d[i*4]*0.3+d[i*4+1]*0.59+d[i*4+2]*0.11);
   let bits='';for(let r=0;r<8;r++)for(let col=0;col<8;col++)bits+=g[r*9+col]>g[r*9+col+1]?'1':'0';
   return bits;}
+function hashVariants(){
+  const v=document.getElementById('cam'),vw=v.videoWidth,vh=v.videoHeight;
+  if(!vw)return[];
+  const out=[];
+  const crops=[];
+  // center crops with card-like aspect at several scales, plus full frame
+  for(const scale of [1,0.85,0.7,0.55]){
+    let w=vw*scale,h=w/1.45;
+    if(h>vh*scale){h=vh*scale;w=h*1.45;}
+    crops.push([(vw-w)/2,(vh-h)/2,w,h]);
+  }
+  crops.push([vw*0.05,vh*0.12,vw*0.9,vh*0.76]);
+  crops.push([0,0,vw,vh]);
+  for(const [sx,sy,sw,sh] of crops){
+    const c=document.createElement('canvas');c.width=9;c.height=8;
+    c.getContext('2d').drawImage(v,sx,sy,sw,sh,0,0,9,8);
+    out.push(hashCanvas(c));
+    // rotated 90 degrees both ways (card held portrait)
+    for(const dir of [1,-1]){
+      const rc=document.createElement('canvas');rc.width=9;rc.height=8;
+      const rx=rc.getContext('2d');
+      rx.translate(4.5,4);rx.rotate(dir*Math.PI/2);
+      rx.drawImage(v,sx,sy,sw,sh,-4,-4.5,8,9);
+      out.push(hashCanvas(rc));
+    }
+  }
+  return [...new Set(out)];}
 async function toStage2(){
   document.getElementById('stage1').style.display='none';
   document.getElementById('stage2').style.display='block';
+  const frame=document.querySelector('#stage2 div');
   try{
     const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
     document.getElementById('cam').srcObject=st;
   }catch(e){return;}
   const timer=setInterval(async()=>{
-    const hash=hashOf();if(!hash)return;
-    try{
-      const r=await fetch('/api/checkhash?hash='+hash);
-      const d=await r.json();
-      if(d.ok){clearInterval(timer);goodHash=hash;
-        const v=document.getElementById('cam');if(v.srcObject)v.srcObject.getTracks().forEach(t=>t.stop());
-        document.getElementById('stage2').style.display='none';
-        document.getElementById('stage3').style.display='block';
-        document.getElementById('key').focus();}
-    }catch(e){}
-  },600);
+    let best=99,bestHash='';
+    for(const hash of hashVariants()){
+      try{
+        const r=await fetch('/api/checkhash?hash='+hash);
+        const d=await r.json();
+        if(typeof d.dist==='number'&&d.dist<best){best=d.dist;bestHash=hash;}
+        if(d.ok){best=0;bestHash=hash;break;}
+      }catch(e){}
+    }
+    if(frame)frame.style.borderColor=best<=24?'#ffeb3b':'#4caf50';
+    if(bestHash&&(best<=20)){
+      clearInterval(timer);goodHash=bestHash;
+      const v=document.getElementById('cam');if(v.srcObject)v.srcObject.getTracks().forEach(t=>t.stop());
+      document.getElementById('stage2').style.display='none';
+      document.getElementById('stage3').style.display='block';
+      document.getElementById('key').focus();
+    }
+  },700);
 }
 // ---- stage3: password + panel ----
 let files=[],authQ='';
