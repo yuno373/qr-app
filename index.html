@@ -126,7 +126,7 @@ footer a{color:var(--accent);font-weight:800;text-decoration:none}
       <div class="lead">
         <div class="lead-text">
           <h1>ファイルもリンクも、<br />QRコードに。</h1>
-          <p>PDFや画像をアップロードすると、60分または1週間有効な一時リンクのQRコードを作ります。登録は不要で、リンクやテキストのQR化もできます。</p>
+          <p>PDF・画像・動画をアップロードすると、60分または1週間有効な一時リンクのQRコードを作ります。登録は不要で、リンクやテキストのQR化もできます。</p>
         </div>
         <div class="qr-motif" aria-hidden="true">
           <svg viewBox="0 0 25 25" fill="currentColor">
@@ -258,6 +258,7 @@ footer a{color:var(--accent);font-weight:800;text-decoration:none}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
               PNGで保存
             </button>
+            <button class="btn" id="dl-file" type="button">ファイルをダウンロード</button>
             <button class="btn" id="dl-svg" type="button">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
               SVGで保存
@@ -309,7 +310,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           qrEmpty: $("qr-empty"), canvas: $("qr-canvas"), veil: $("expired-veil"),
           what: $("result-what"), expiry: $("result-expiry"),
           linkrow: $("linkrow"), linkInput: $("link-input"), copyLink: $("copy-link"),
-          dlRow: $("dl-row"), dlPng: $("dl-png"), dlSvg: $("dl-svg"),
+          dlRow: $("dl-row"), dlPng: $("dl-png"), dlSvg: $("dl-svg"), dlFile: $("dl-file"),
           historyCard: $("history-card"), historyList: $("history-list"),
           viewToggle: $("view-toggle"), viewQr: $("view-qr"), viewPreview: $("view-preview"),
           previewBox: $("preview-box"), qrBox: $("qr-box"),
@@ -755,6 +756,15 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           var c = document.createElement("canvas");
           drawQr(c, makeQr(state.current.content), state.color, 1024);
           c.toBlob(function (blob) { if (blob) download(blob, "qr-code.png"); }, "image/png");
+        });
+        els.dlFile.addEventListener("click", function () {
+          if (!state.current || !state.current.previewUrl) return;
+          var a = document.createElement("a");
+          a.href = state.current.previewUrl + "?dl=1";
+          a.download = "";
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(function () { a.remove(); }, 400);
         });
         els.dlSvg.addEventListener("click", function () {
           if (!state.current) return;
