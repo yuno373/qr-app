@@ -15,6 +15,11 @@ async function uploadPart(id, i, buf) { await sbFetch('/storage/v1/object/' + BU
 async function deleteFile(id, parts) { const prefixes = []; for (let i = 0; i < parts; i++) prefixes.push(id + '/' + i); try { await sbFetch('/storage/v1/object/' + BUCKET, { method: 'DELETE', headers: sbHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ prefixes }) }); } catch (e) { console.error(e.message); } try { await sbFetch('/rest/v1/qr_files?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: sbHeaders() }); } catch (e) { console.error(e.message); } }
 async function cleanup() { if (!SB_URL || !SB_KEY) return; try { const r = await sbFetch('/rest/v1/qr_files?expires_at=lt.' + Date.now() + '&select=id,parts&limit=50', { headers: sbHeaders() }); const rows = await r.json(); for (const row of rows) await deleteFile(row.id, row.parts || 1); } catch (e) { console.error(e.message); } }
 setInterval(cleanup, 10 * 60 * 1000).unref(); cleanup();
+const ADMIN_HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>保存データ管理</title><body style="font-family:sans-serif;max-width:800px;margin:2rem auto;padding:0 1rem"><h1>保存データ管理</h1><p><input id="key" type="password" placeholder="管理パスワード" style="padding:.5rem;width:60%"> <button onclick="load()" style="padding:.5rem 1rem">表示</button></p><p id="sum"></p><p><button onclick="del(false)" style="padding:.5rem 1rem">選択したものを削除</button> <button onclick="del(true)" style="padding:.5rem 1rem;color:#c00">全部削除</button></p><div id="list"></div><script>
+let files=[];const fmt=s=>s>1048576?(s/1048576).toFixed(1)+'MB':Math.max(1,Math.round(s/1024))+'KB';
+async function load(){const r=await fetch('/api/files?key='+encodeURIComponent(document.getElementById('key').value));if(!r.ok){alert('パスワードが違います');return;}files=await r.json();const total=files.reduce((a,f)=>a+Number(f.size),0);document.getElementById('sum').textContent=files.length+'件 / 合計 '+fmt(total)+'（上限1GB）';document.getElementById('list').innerHTML=files.map(f=>'<label style="display:block;padding:.6rem;border-bottom:1px solid #ddd"><input type="checkbox" value="'+f.id+'"> <a href="/f/'+f.id+'" target="_blank">'+f.name.replace(/</g,'&lt;')+'</a> '+fmt(Number(f.size))+' 期限: '+new Date(Number(f.expires_at)).toLocaleString('ja-JP')+'</label>').join('')||'<p>保存データはありません</p>';}
+async function del(all){const ids=[...document.querySelectorAll('input[type=checkbox]:checked')].map(c=>c.value);if(!all&&!ids.length){alert('削除するものを選んでください');return;}if(!confirm(all?'全部削除しますか？':'選択した'+ids.length+'件を削除しますか？'))return;const r=await fetch('/api/delete?key='+encodeURIComponent(document.getElementById('key').value),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,all})});const d=await r.json();alert(d.deleted+'件削除しました');load();}
+</scr"+"ipt></body></html>`;
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(index); }
@@ -46,7 +51,22 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': f.type || 'application/octet-stream', 'Content-Length': Number(f.size), 'Content-Disposition': "inline; filename*=UTF-8''" + encodeURIComponent(f.name || 'file'), 'Cache-Control': 'private, max-age=0', 'X-Content-Type-Options': 'nosniff' });
       for (let i = 0; i < (f.parts || 1); i++) { const pr = await sbFetch('/storage/v1/object/' + BUCKET + '/' + id + '/' + i, { headers: sbHeaders() }); res.write(Buffer.from(await pr.arrayBuffer())); }
       return res.end();
-    } catch (e) { console.error(e.message); if (!res.headersSent) { res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Error'); } else res.end(); return; }
+    } catch (e) { console.error(e.message); if (!res.headersSent) { res.writeHead(500); res.end('Error'); } else res.end(); return; }
+  }
+  if (req.method === 'GET' && url.pathname === '/admin') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(ADMIN_HTML.replace('</scr"+"ipt>', '</' + 'script>')); }
+  if (url.pathname.startsWith('/api/')) {
+    if (!process.env.ADMIN_KEY || url.searchParams.get('key') !== process.env.ADMIN_KEY) { res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'unauthorized' })); }
+    try {
+      if (req.method === 'GET' && url.pathname === '/api/files') { const r = await sbFetch('/rest/v1/qr_files?select=*&order=expires_at.asc&limit=500', { headers: sbHeaders() }); res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(await r.json())); }
+      if (req.method === 'POST' && url.pathname === '/api/delete') {
+        let body = ''; for await (const c of req) body += c;
+        const { ids, all } = JSON.parse(body || '{}');
+        if (all) { const r = await sbFetch('/rest/v1/qr_files?select=id,parts&limit=500', { headers: sbHeaders() }); const rows = await r.json(); for (const row of rows) await deleteFile(row.id, row.parts || 1); res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ deleted: rows.length })); }
+        let n = 0;
+        for (const id of (ids || [])) { const r = await sbFetch('/rest/v1/qr_files?id=eq.' + encodeURIComponent(id) + '&select=id,parts', { headers: sbHeaders() }); const rows = await r.json(); if (rows[0]) { await deleteFile(rows[0].id, rows[0].parts || 1); n++; } }
+        res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ deleted: n }));
+      }
+    } catch (e) { console.error(e.message); res.writeHead(500, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'failed' })); }
   }
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Not found');
 });
