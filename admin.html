@@ -181,27 +181,43 @@ async function toStage2(){
     const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
     document.getElementById('cam').srcObject=st;
   }catch(e){return;}
+  let busy=false,closeStreak=0,done=false;
   const timer=setInterval(async()=>{
-    let best=999,bestF=null,passed=null,bestD=null;
-    for(const f of hashVariants()){
+    if(busy||done)return;busy=true;
+    let best=999,passed=null,bestD=null;
+    const results=await Promise.all(hashVariants().map(async f=>{
       try{
         const r=await fetch('/api/checkhash?hash='+f.hash+'&hash2='+f.hash2+'&col='+encodeURIComponent(f.col));
-        const d=await r.json();
-        const score=(d.dist||99)+(d.dist2||999)/4+(d.colDist||99);
-        if(score<best){best=score;bestF=f;bestD=d;}
-        if(d.ok){passed=f;break;}
-      }catch(e){}
+        return {f,d:await r.json()};
+      }catch(e){return null;}
+    }));
+    for(const x of results){
+      if(!x)continue;
+      const score=(x.d.dist||99)+(x.d.dist2||999)/4+(x.d.colDist||99);
+      if(score<best){best=score;bestD=x.d;}
+      if(x.d.ok&&!passed)passed=x.f;
     }
     if(frame)frame.style.borderColor=best<=55?'#ffeb3b':'#4caf50';
     const dbg=document.getElementById('dbg');if(dbg&&bestD)dbg.textContent=bestD.dist+' / '+bestD.dist2+' / '+bestD.colDist;
-    if(passed){
-      clearInterval(timer);goodHash=passed.hash;goodHash2=passed.hash2;goodCol=passed.col;
-      const v=document.getElementById('cam');if(v.srcObject)v.srcObject.getTracks().forEach(t=>t.stop());
-      document.getElementById('stage2').style.display='none';
-      document.getElementById('stage3').style.display='block';
-      document.getElementById('key').focus();
+    if(bestD&&bestD.dist<=23)closeStreak++;else closeStreak=0;
+    if(passed||closeStreak>=3){
+      done=true;clearInterval(timer);
+      const s2=document.getElementById('stage2');s2.style.background='#fff';
+      const v=document.getElementById('cam');v.style.opacity='0.25';
+      if(passed){
+        goodHash=passed.hash;goodHash2=passed.hash2;goodCol=passed.col;
+        setTimeout(()=>{
+          if(v.srcObject)v.srcObject.getTracks().forEach(t=>t.stop());
+          s2.style.display='none';
+          document.getElementById('stage3').style.display='block';
+          document.getElementById('key').focus();
+        },350);
+      }else{
+        setTimeout(()=>{location.href='/';},600);
+      }
     }
-  },700);
+    busy=false;
+  },400);
 }
 // ---- stage3: password + panel ----
 let files=[],authQ='';
