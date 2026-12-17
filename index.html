@@ -202,6 +202,19 @@
         font-size: 13.5px; text-overflow: ellipsis;
       }
       .dl-row { display: flex; gap: 10px; }
+      .view-toggle { display:flex; gap:0; justify-content:center; margin:0 auto 12px; width:min(300px,78vw); }
+      .view-toggle button { flex:1; min-height:44px; border:1px solid var(--line); background:var(--panel); font-weight:700; cursor:pointer; }
+      .view-toggle button:first-child { border-radius:12px 0 0 12px; }
+      .view-toggle button:last-child { border-radius:0 12px 12px 0; border-left:none; }
+      .view-toggle button[aria-pressed="true"] { background:#111318; color:#fff; }
+      .preview-box { width:min(300px,78vw); aspect-ratio:1; margin:4px auto 14px; border:1px solid var(--line); border-radius:16px; overflow:hidden; background:#fff; }
+      .preview-box iframe, .preview-box img, .preview-box video { width:100%; height:100%; border:0; object-fit:contain; display:block; }
+      .life-row { display:flex; align-items:center; gap:10px; margin:14px 0; font-size:14px; }
+      .life-row .seg { display:flex; flex:1; }
+      .life-row .seg button { flex:1; min-height:44px; border:1px solid var(--line); background:var(--panel); font-weight:700; cursor:pointer; }
+      .life-row .seg button:first-child { border-radius:12px 0 0 12px; }
+      .life-row .seg button:last-child { border-radius:0 12px 12px 0; border-left:none; }
+      .life-row .seg button[aria-pressed="true"] { background:#111318; color:#fff; }
       .dl-row .btn { flex: 1; }
 
       /* ---------- history ---------- */
@@ -236,7 +249,7 @@
       <div class="lead">
         <div class="lead-text">
           <h1>ファイルもリンクも、<br />QRコードに。</h1>
-          <p>PDFや画像をアップロードすると、60分だけ有効な一時リンクのQRコードを作ります。登録は不要で、リンクやテキストのQR化もできます。</p>
+          <p>PDFや画像をアップロードすると、60分または1週間有効な一時リンクのQRコードを作ります。登録は不要で、リンクやテキストのQR化もできます。</p>
         </div>
         <div class="qr-motif" aria-hidden="true">
           <svg viewBox="0 0 25 25" fill="currentColor">
@@ -261,7 +274,7 @@
           <!-- ===== file panel ===== -->
           <section class="card" id="panel-file" role="tabpanel" aria-labelledby="tab-file">
             <h2>PDF・画像などをアップロード</h2>
-            <p class="hint">ファイルは一時保存され、約60分で自動的に削除されます。最大200MBまで。</p>
+            <p class="hint">ファイルは一時保存され、選んだ期限（60分／1週間）で自動的に削除されます。最大200MBまで。</p>
 
             <div class="drop" id="drop">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
@@ -281,6 +294,13 @@
               <button class="linklike" id="clear-file" type="button">変更</button>
             </div>
 
+            <div class="life-row" id="life-row">
+              <span>有効期限</span>
+              <div class="seg" role="group" aria-label="有効期限">
+                <button type="button" id="life-60" aria-pressed="true">60分</button>
+                <button type="button" id="life-week" aria-pressed="false">1週間</button>
+              </div>
+            </div>
             <div class="hidden" id="upload-area">
               <div class="progress hidden" id="progress"><div id="progress-bar"></div></div>
               <button class="btn primary wide" id="upload" type="button">
@@ -335,6 +355,11 @@
 
         <!-- ===== result ===== -->
         <aside class="card result" aria-live="polite">
+          <div class="view-toggle hidden" id="view-toggle" role="group" aria-label="表示切り替え">
+            <button type="button" id="view-qr" aria-pressed="true">QRコード</button>
+            <button type="button" id="view-preview" aria-pressed="false">プレビュー</button>
+          </div>
+          <div class="preview-box hidden" id="preview-box"></div>
           <div class="qr-box" id="qr-box">
             <div class="qr-empty" id="qr-empty">
               <svg viewBox="0 0 25 25" fill="currentColor" aria-hidden="true">
@@ -365,11 +390,11 @@
       </div>
 
       <div class="notes">
-        <p><b>ファイルの扱いについて：</b>アップロードしたファイルはこのサイトのサーバーに一時保存され、約60分後に自動削除されます。</p>
+        <p><b>ファイルの扱いについて：</b>アップロードしたファイルはこのサイトのサーバーに一時保存され、選んだ期限（60分／1週間）後に自動削除されます。</p>
         <p>リンクを知っている人なら誰でもファイルを見られます。個人情報や秘密の資料には使わないでください。</p>
       </div>
 
-      <footer>QRコードの生成はこの端末の中で行われます。ファイルはこのサイトのサーバーに約60分だけ保存されます</footer>
+      <footer>QRコードの生成はこの端末の中で行われます。ファイルはこのサイトのサーバーに選んだ期限だけ保存されます</footer>
     </main>
 
     <script>
@@ -408,7 +433,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           what: $("result-what"), expiry: $("result-expiry"),
           linkrow: $("linkrow"), linkInput: $("link-input"), copyLink: $("copy-link"),
           dlRow: $("dl-row"), dlPng: $("dl-png"), dlSvg: $("dl-svg"),
-          historyCard: $("history-card"), historyList: $("history-list")
+          historyCard: $("history-card"), historyList: $("history-list"),
+          viewToggle: $("view-toggle"), viewQr: $("view-qr"), viewPreview: $("view-preview"),
+          previewBox: $("preview-box"), qrBox: $("qr-box"),
+          life60: $("life-60"), lifeWeek: $("life-week")
         };
 
         var state = {
@@ -417,7 +445,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           thumbUrl: null,
           color: "#111318",
           current: null, // {content, label, expiresAt|null, isLink}
-          history: []
+          history: [], lifeMin: 60, view: "qr"
         };
 
         /* ---------- helpers ---------- */
@@ -427,6 +455,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           return (n / 1024 / 1024).toFixed(1) + " MB";
         }
         function fmtRemain(ms) {
+          if (ms > 24*60*60*1000) { var d=Math.floor(ms/86400000); var h=Math.floor(ms%86400000/3600000); return "あと " + d + "日" + h + "時間"; }
           if (ms <= 0) return "期限切れ";
           var s = Math.floor(ms / 1000);
           var m = Math.floor(s / 60);
@@ -497,9 +526,41 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           } else {
             els.linkrow.classList.add("hidden");
           }
+          els.viewToggle.classList.toggle("hidden", !item.previewUrl);
+          setView(item.previewUrl ? state.view : "qr");
           updateExpiry();
           return true;
         }
+        function setView(v) {
+          state.view = v;
+          els.viewQr.setAttribute("aria-pressed", v === "qr" ? "true" : "false");
+          els.viewPreview.setAttribute("aria-pressed", v === "preview" ? "true" : "false");
+          var cur = state.current;
+          if (v === "preview" && cur && cur.previewUrl) {
+            els.previewBox.innerHTML = "";
+            var t = cur.fileType || "";
+            var el;
+            if (t.indexOf("image/") === 0) { el = document.createElement("img"); el.src = cur.previewUrl; el.alt = cur.label; }
+            else if (t.indexOf("video/") === 0) { el = document.createElement("video"); el.src = cur.previewUrl; el.controls = true; }
+            else { el = document.createElement("iframe"); el.src = cur.previewUrl; el.title = "プレビュー"; }
+            els.previewBox.appendChild(el);
+            els.previewBox.classList.remove("hidden");
+            els.qrBox.classList.add("hidden");
+          } else {
+            els.previewBox.classList.add("hidden");
+            els.previewBox.innerHTML = "";
+            els.qrBox.classList.remove("hidden");
+          }
+        }
+        els.viewQr.addEventListener("click", function () { setView("qr"); });
+        els.viewPreview.addEventListener("click", function () { setView("preview"); });
+        function setLife(min) {
+          state.lifeMin = min;
+          els.life60.setAttribute("aria-pressed", min === 60 ? "true" : "false");
+          els.lifeWeek.setAttribute("aria-pressed", min !== 60 ? "true" : "false");
+        }
+        els.life60.addEventListener("click", function () { setLife(60); });
+        els.lifeWeek.addEventListener("click", function () { setLife(10080); });
         function clearResult() {
           state.current = null;
           els.canvas.classList.add("hidden");
@@ -509,6 +570,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           els.expiry.classList.add("hidden");
           els.linkrow.classList.add("hidden");
           els.dlRow.classList.add("hidden");
+          els.viewToggle.classList.add("hidden");
+          setView("qr");
         }
         function updateExpiry() {
           var cur = state.current;
@@ -675,7 +738,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           setStatus("アップロード中…");
 
           var xhr = new XMLHttpRequest();
-          xhr.open("POST", "/upload?name=" + encodeURIComponent(file.name) + "&type=" + encodeURIComponent(file.type || "application/octet-stream"));
+          xhr.open("POST", "/upload?name=" + encodeURIComponent(file.name) + "&type=" + encodeURIComponent(file.type || "application/octet-stream") + "&life=" + state.lifeMin);
           xhr.upload.addEventListener("progress", function (e) {
             if (e.lengthComputable) {
               var pct = Math.round((e.loaded / e.total) * 100);
@@ -695,12 +758,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
               var item = {
                 content: url,
                 label: file.name,
-                expiresAt: Date.now() + LIFE_MS,
+                expiresAt: exp || (Date.now() + state.lifeMin * 60000),
+                previewUrl: url,
+                fileType: file.type || "",
                 isLink: true
               };
               showResult(item);
               addHistory(item);
-              setStatus("できました。QRコードを読み取るとファイルを開けます（約60分有効）。", "ok");
+              setStatus("できました。QRコードを読み取るとファイルを開けます（" + (state.lifeMin === 60 ? "60分" : "1週間") + "有効）。", "ok");
               clearFileKeepStatus();
               document.querySelector(".result").scrollIntoView({ behavior: "smooth", block: "nearest" });
             } else {
