@@ -51,9 +51,9 @@ return res.end();
 }
 if (req.method === 'GET' && url.pathname === '/admin') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(ADMIN_HTML); }
 function hashDist(given) { const ref = process.env.REF_HASH || ''; if (ref.length !== 64 || !given || given.length !== 64) return 99; let d = 0; for (let i = 0; i < 64; i++) if (ref[i] !== given[i]) d++; return d; }
-if (req.method === 'GET' && url.pathname === '/api/checkhash') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: hashDist(url.searchParams.get('hash')) <= 16 })); }
+if (req.method === 'GET' && url.pathname === '/api/checkhash') { const dist = hashDist(url.searchParams.get('hash')); res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: dist <= 20, dist })); }
 if (url.pathname.startsWith('/api/')) {
-if (!process.env.ADMIN_KEY || url.searchParams.get('key') !== process.env.ADMIN_KEY || hashDist(url.searchParams.get('hash')) > 16) { res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'unauthorized' })); }
+if (!process.env.ADMIN_KEY || url.searchParams.get('key') !== process.env.ADMIN_KEY || hashDist(url.searchParams.get('hash')) > 20) { res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'unauthorized' })); }
 try {
 if (req.method === 'GET' && url.pathname === '/api/files') { const r = await sbFetch('/rest/v1/qr_files?select=*&order=expires_at.asc&limit=500', { headers: sbHeaders() }); res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(await r.json())); }
 if (req.method === 'POST' && url.pathname === '/api/delete') {
