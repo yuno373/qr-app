@@ -1,0 +1,125 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>保存データ管理</title>
+<body style="margin:0;font-family:sans-serif">
+<div id="stage1" style="position:fixed;inset:0;background:#fff;touch-action:none"><canvas id="pad" style="width:100%;height:100%;display:block"></canvas></div>
+<div id="stage2" style="display:none;position:fixed;inset:0;background:#000">
+<video id="cam" autoplay playsinline style="width:100%;height:100%;object-fit:cover"></video>
+<div style="position:absolute;inset:12% 5%;border:3px solid #4caf50;border-radius:12px;pointer-events:none"></div>
+</div>
+<div id="stage3" style="display:none;max-width:800px;margin:2rem auto;padding:0 1rem">
+<div id="auth"><p>パスワードを入れてください。</p>
+<p><input id="key" type="password" inputmode="numeric" placeholder="パスワード" style="padding:.5rem;width:50%">
+<button onclick="verify()" style="padding:.5rem 1rem">認証する</button></p><p id="msg"></p></div>
+<div id="panel" style="display:none"><h1>保存データ管理</h1><p id="sum"></p>
+<p><button onclick="del(false)" style="padding:.5rem 1rem">選択したものを削除</button>
+<button onclick="del(true)" style="padding:.5rem 1rem;color:#c00">全部削除</button></p>
+<div id="list"></div></div>
+</div>
+<script>
+// ---- stage1: invisible ink "VIVANT" ----
+const TEMPLATES={
+V:[[0,0],[.5,1],[1,0]],
+I:[[.5,0],[.5,1]],
+A:[[0,1],[.5,0],[1,1],[.75,.55],[.25,.55]],
+N:[[0,1],[0,0],[1,1],[1,0]],
+T:[[0,0],[1,0],[.5,0],[.5,1]]};
+const WORD='VIVANT';
+function resample(pts,n){
+  let total=0;const seg=[];
+  for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);seg.push(d);total+=d;}
+  if(!total)return Array(n).fill(pts[0]);
+  const out=[pts[0]];let acc=0,idx=1;
+  for(let k=1;k<n;k++){const target=total*k/(n-1);
+    while(idx<pts.length&&acc+seg[idx-1]<target){acc+=seg[idx-1];idx++;}
+    if(idx>=pts.length){out.push(pts[pts.length-1]);continue;}
+    const t=seg[idx-1]?(target-acc)/seg[idx-1]:0;
+    out.push([pts[idx-1][0]+(pts[idx][0]-pts[idx-1][0])*t,pts[idx-1][1]+(pts[idx][1]-pts[idx-1][1])*t]);}
+  return out;}
+function normalize(pts){
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+  const minx=Math.min(...xs),maxx=Math.max(...xs),miny=Math.min(...ys),maxy=Math.max(...ys);
+  const rw=maxx-minx,rh=maxy-miny;
+  const w=Math.max(rw,1),h=Math.max(rh,1);
+  if(rw<rh*0.15)return pts.map(p=>[0.5,(p[1]-miny)/h]);
+  return pts.map(p=>[(p[0]-minx)/w,(p[1]-miny)/h]);}
+function strokeDist(a,b){
+  const ra=resample(normalize(a),24),rb=resample(normalize(b),24);
+  let d=0;for(let i=0;i<24;i++)d+=Math.hypot(ra[i][0]-rb[i][0],ra[i][1]-rb[i][1]);
+  return d/24;}
+const pad=document.getElementById('pad');let strokes=[],cur=null;
+function resize(){pad.width=innerWidth;pad.height=innerHeight;}resize();addEventListener('resize',resize);
+pad.addEventListener('pointerdown',e=>{cur=[[e.clientX,e.clientY]];pad.setPointerCapture(e.pointerId);});
+pad.addEventListener('pointermove',e=>{if(cur)cur.push([e.clientX,e.clientY]);});
+pad.addEventListener('pointerup',()=>{
+  if(!cur)return;
+  const len=cur.reduce((a,p,i)=>i?a+Math.hypot(p[0]-cur[i-1][0],p[1]-cur[i-1][1]):0,0);
+  if(len>30)strokes.push(cur);
+  cur=null;
+  if(strokes.length>=WORD.length)checkWord();
+  clearTimeout(pad._t);pad._t=setTimeout(()=>{strokes=[];},4000);
+});
+function checkWord(){
+  const s=strokes.slice(-WORD.length);strokes=[];
+  for(let i=0;i<WORD.length;i++){
+    if(strokeDist(s[i],TEMPLATES[WORD[i]])>0.28)return;
+  }
+  toStage2();
+}
+// ---- stage2: camera auto-recognize ----
+let goodHash='';
+function hashOf(){
+  const v=document.getElementById('cam'),c=document.createElement('canvas');c.width=9;c.height=8;
+  const x=c.getContext('2d');
+  const vw=v.videoWidth,vh=v.videoHeight;if(!vw)return '';
+  // center crop matching the guide frame roughly (object-fit cover)
+  x.drawImage(v,vw*0.05,vh*0.12,vw*0.9,vh*0.76,0,0,9,8);
+  const d=x.getImageData(0,0,9,8).data,g=[];
+  for(let i=0;i<72;i++)g.push(d[i*4]*0.3+d[i*4+1]*0.59+d[i*4+2]*0.11);
+  let bits='';for(let r=0;r<8;r++)for(let col=0;col<8;col++)bits+=g[r*9+col]>g[r*9+col+1]?'1':'0';
+  return bits;}
+async function toStage2(){
+  document.getElementById('stage1').style.display='none';
+  document.getElementById('stage2').style.display='block';
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    document.getElementById('cam').srcObject=st;
+  }catch(e){return;}
+  const timer=setInterval(async()=>{
+    const hash=hashOf();if(!hash)return;
+    try{
+      const r=await fetch('/api/checkhash?hash='+hash);
+      const d=await r.json();
+      if(d.ok){clearInterval(timer);goodHash=hash;
+        const v=document.getElementById('cam');if(v.srcObject)v.srcObject.getTracks().forEach(t=>t.stop());
+        document.getElementById('stage2').style.display='none';
+        document.getElementById('stage3').style.display='block';
+        document.getElementById('key').focus();}
+    }catch(e){}
+  },600);
+}
+// ---- stage3: password + panel ----
+let files=[],authQ='';
+const fmt=s=>s>1048576?(s/1048576).toFixed(1)+'MB':Math.max(1,Math.round(s/1024))+'KB';
+async function verify(){
+  const key=document.getElementById('key').value;
+  const r=await fetch('/api/files?key='+encodeURIComponent(key)+'&hash='+goodHash);
+  if(!r.ok){document.getElementById('msg').textContent='パスワードが違います。';return;}
+  authQ='key='+encodeURIComponent(key)+'&hash='+goodHash;
+  document.getElementById('auth').style.display='none';
+  document.getElementById('panel').style.display='block';
+  render(await r.json());
+}
+function render(data){
+  files=data;
+  const total=files.reduce((a,f)=>a+Number(f.size),0);
+  document.getElementById('sum').textContent=files.length+'件 / 合計 '+fmt(total)+'（上限1GB）';
+  document.getElementById('list').innerHTML=files.map(f=>'<label style="display:block;padding:.6rem;border-bottom:1px solid #ddd"><input type="checkbox" value="'+f.id+'"> <a href="/f/'+f.id+'" target="_blank">'+f.name.replace(/</g,'&lt;')+'</a> '+fmt(Number(f.size))+' 期限: '+new Date(Number(f.expires_at)).toLocaleString('ja-JP')+'</label>').join('')||'<p>保存データはありません</p>';
+}
+async function load(){const r=await fetch('/api/files?'+authQ);render(await r.json());}
+async function del(all){
+  const ids=[...document.querySelectorAll('input[type=checkbox]:checked')].map(c=>c.value);
+  if(!all&&!ids.length){alert('削除するものを選んでください');return;}
+  if(!confirm(all?'全部削除しますか？':'選択した'+ids.length+'件を削除しますか？'))return;
+  const r=await fetch('/api/delete?'+authQ,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,all})});
+  const d=await r.json();alert(d.deleted+'件削除しました');load();
+}
+</script></body></html>
