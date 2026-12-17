@@ -4,7 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
-const MAX_BYTES = 50 * 1024 * 1024;
+const MAX_BYTES = 200 * 1024 * 1024;
 const LIFE_MS = 60 * 60 * 1000;
 const DIR = path.join(require('os').tmpdir(), 'qr-uploads');
 fs.mkdirSync(DIR, { recursive: true });
