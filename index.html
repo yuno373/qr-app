@@ -743,16 +743,16 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             if (e.lengthComputable) {
               var pct = Math.round((e.loaded / e.total) * 100);
               els.progressBar.style.width = pct + "%";
-              setStatus("アップロード中… " + pct + "%");
+              setStatus(pct >= 100 ? "アップロード完了、QRコードを作成中…" : "アップロード中… " + pct + "%");
             }
           });
           xhr.addEventListener("load", function () {
             els.progress.classList.add("hidden");
             els.upload.disabled = false;
-            var url = null;
+            var url = null, exp = null;
             try {
               var res = JSON.parse(xhr.responseText);
-              if (res && res.url) url = res.url;
+              if (res && res.url) { url = res.url; exp = res.expiresAt; }
             } catch (e) { /* fallthrough */ }
             if (xhr.status >= 200 && xhr.status < 300 && url) {
               var item = {
@@ -771,6 +771,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             } else {
               setStatus("アップロードに失敗しました。通信環境を確認して、もう一度お試しください。", "err");
             }
+          });
+          xhr.timeout = 10 * 60 * 1000;
+          xhr.addEventListener("timeout", function () {
+            els.progress.classList.add("hidden");
+            els.upload.disabled = false;
+            setStatus("時間がかかりすぎたため中止しました。もう一度お試しください。", "err");
           });
           xhr.addEventListener("error", function () {
             els.progress.classList.add("hidden");
