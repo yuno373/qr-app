@@ -116,7 +116,7 @@ return res.end('<!doctype html><html lang="ja"><meta charset="utf-8"><title>æœŸé
 res.writeHead(200, {
 'Content-Type': f.type || 'application/octet-stream',
 'Content-Length': Number(f.size),
-'Content-Disposition': "inline; filename*=UTF-8''" + encodeURIComponent(f.name || 'file'),
+'Content-Disposition': (url.searchParams.get('dl') === '1' ? 'attachment' : 'inline') + "; filename*=UTF-8''" + encodeURIComponent(f.name || 'file'),
 'Cache-Control': 'private, max-age=0',
 'X-Content-Type-Options': 'nosniff'
 });
