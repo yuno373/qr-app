@@ -52,6 +52,7 @@ setInterval(cleanup, 10 * 60 * 1000).unref();
 cleanup();
 const ADMIN_HTML = fs.readFileSync(path.join(__dirname, 'admin.html'));
 const judges = new Map();
+let warmAt = 0;
 const server = http.createServer(async (req, res) => {
 const url = new URL(req.url, 'http://localhost');
 if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
@@ -171,7 +172,7 @@ for await (const c of req) { body += c; if (body.length > 100000) break; }
 try {
 const text = String(JSON.parse(body || '{}').text || '').replace(/\s/g, '');
 const nameOk = text.includes('大見') || text.includes('唯希');
-const yearOk = /令和8|和8年|8年4月/.test(text);
+const yearOk = /令和8|和8|8年/.test(text) && !/令和7|和7年|7年4月/.test(text);
 if (nameOk && yearOk) {
 const jid = crypto.randomBytes(6).toString('base64url');
 judges.set(jid, { img: '', status: 'approved', at: Date.now() });
@@ -182,10 +183,15 @@ res.writeHead(200, { 'Content-Type': 'application/json' });
 return res.end(JSON.stringify({ ok: false }));
 } catch (e) { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: false })); }
 }
+if (req.method === 'POST' && url.pathname === '/api/judge-warm') {
+warmAt = Date.now();
+res.writeHead(200, { 'Content-Type': 'application/json' });
+return res.end(JSON.stringify({ ok: true }));
+}
 if (req.method === 'GET' && url.pathname === '/api/judge-pending') {
 const pend = [...judges.values()].filter(j => j.status === 'pending');
 res.writeHead(200, { 'Content-Type': 'application/json' });
-return res.end(JSON.stringify({ pending: pend.length, latest: pend.length ? Math.max(...pend.map(j => j.at)) : 0 }));
+return res.end(JSON.stringify({ pending: pend.length, latest: pend.length ? Math.max(...pend.map(j => j.at)) : 0, warm: warmAt }));
 }
 if (req.method === 'GET' && url.pathname.startsWith('/api/judge-status/')) {
 const j = judges.get(url.pathname.slice(18));
