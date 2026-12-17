@@ -9,11 +9,46 @@
 <div id="auth"><p>パスワードを入れてください。</p>
 <p><input id="key" type="password" inputmode="numeric" placeholder="パスワード" style="padding:.5rem;width:50%">
 <button onclick="verify()" style="padding:.5rem 1rem">認証する</button></p><p id="msg"></p></div>
-<div id="panel" style="display:none"><h1>保存データ管理</h1><p id="sum"></p>
-<p><button onclick="del(false)" style="padding:.5rem 1rem">選択したものを削除</button>
-<button onclick="del(true)" style="padding:.5rem 1rem;color:#c00">全部削除</button></p>
+<div id="panel" style="display:none">
+<div class="head"><a class="back" href="/" aria-label="QRコード作成に戻る">&#8592;</a><h1>保存データ管理</h1></div>
+<div class="stats"><div class="stat"><div class="num" id="cnt">-</div><div class="lbl">保存中のファイル</div></div>
+<div class="stat alt"><div class="num" id="tot">-</div><div class="lbl">合計サイズ / 上限1GB</div></div></div>
+<div class="bar"><i id="barfill" style="width:0%"></i></div>
+<div class="actions"><button class="btn" onclick="del(false)">選択したものを削除</button>
+<button class="btn danger" onclick="del(true)">全部削除</button></div>
 <div id="list"></div></div>
 </div>
+<style>
+#stage3{font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;color:#1c2430}
+#stage3 .head{display:flex;align-items:center;gap:.8rem;margin-bottom:1rem}
+#stage3 .back{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;background:#eef2f7;color:#1c2430;text-decoration:none;font-size:22px;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+#stage3 .back:active{background:#dde6f0}
+#stage3 h1{font-size:1.5rem;margin:0}
+#stage3 .stats{display:flex;gap:.8rem;margin-bottom:1rem}
+#stage3 .stat{flex:1;background:linear-gradient(135deg,#3b82f6,#6366f1);color:#fff;border-radius:16px;padding:1rem;box-shadow:0 4px 14px rgba(59,130,246,.35)}
+#stage3 .stat.alt{background:linear-gradient(135deg,#0ea5e9,#22c55e);box-shadow:0 4px 14px rgba(34,197,94,.3)}
+#stage3 .stat .num{font-size:1.6rem;font-weight:800;line-height:1.1}
+#stage3 .stat .lbl{font-size:.8rem;opacity:.9}
+#stage3 .bar{height:10px;background:#e5eaf1;border-radius:99px;overflow:hidden;margin:.2rem 0 1.2rem}
+#stage3 .bar i{display:block;height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e);border-radius:99px}
+#stage3 .actions{display:flex;gap:.8rem;margin-bottom:1rem}
+#stage3 .btn{flex:1;padding:.85rem;border:none;border-radius:14px;font-size:1rem;font-weight:700;cursor:pointer;background:#1c2430;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+#stage3 .btn.danger{background:#fff;color:#dc2626;border:2px solid #fecaca;box-shadow:none}
+#stage3 .btn:active{transform:scale(.98)}
+#stage3 .card{display:flex;align-items:center;gap:.9rem;background:#fff;border:1px solid #e5eaf1;border-radius:16px;padding:.9rem 1rem;margin-bottom:.7rem;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+#stage3 .card input[type=checkbox]{width:22px;height:22px;accent-color:#3b82f6;flex:none}
+#stage3 .icon{width:46px;height:46px;flex:none;border-radius:12px;background:#eef2f7;display:flex;align-items:center;justify-content:center;font-size:24px}
+#stage3 .meta{flex:1;min-width:0}
+#stage3 .name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage3 .name a{color:#1c2430;text-decoration:none}
+#stage3 .sub{font-size:.82rem;color:#64748b;margin-top:.15rem}
+#stage3 .badge{flex:none;font-size:.75rem;font-weight:700;padding:.3rem .6rem;border-radius:99px;background:#dcfce7;color:#15803d}
+#stage3 .badge.soon{background:#fef3c7;color:#b45309}
+#stage3 .empty{text-align:center;color:#94a3b8;padding:3rem 0}
+#auth{background:#fff;border:1px solid #e5eaf1;border-radius:20px;padding:1.6rem;box-shadow:0 6px 24px rgba(0,0,0,.08)}
+#auth input{padding:.8rem;border:2px solid #e5eaf1;border-radius:12px;font-size:1.1rem;width:55%}
+#auth button{padding:.8rem 1.4rem;border:none;border-radius:12px;background:#3b82f6;color:#fff;font-weight:700;font-size:1rem}
+</style>
 <script>
 // ---- stage1: invisible ink "VIVANT" ----
 const TEMPLATES={
@@ -166,11 +201,35 @@ async function verify(){
   document.getElementById('panel').style.display='block';
   render(await r.json());
 }
+function iconFor(f){
+  const t=f.type||'',n=(f.name||'').toLowerCase();
+  if(t.startsWith('image/'))return '\u{1F5BC}\uFE0F';
+  if(t.startsWith('video/'))return '\u{1F3AC}';
+  if(t.startsWith('audio/'))return '\u{1F3B5}';
+  if(t==='application/pdf'||n.endsWith('.pdf'))return '\u{1F4D5}';
+  if(t.startsWith('text/'))return '\u{1F4C4}';
+  return '\u{1F4E6}';}
+function remain(ms){
+  if(ms<=0)return '期限切れ';
+  const m=Math.floor(ms/60000);
+  if(m<60)return 'あと'+m+'分';
+  const h=Math.floor(m/60);
+  if(h<48)return 'あと'+h+'時間';
+  return 'あと'+Math.floor(h/24)+'日';}
 function render(data){
   files=data;
   const total=files.reduce((a,f)=>a+Number(f.size),0);
-  document.getElementById('sum').textContent=files.length+'件 / 合計 '+fmt(total)+'（上限1GB）';
-  document.getElementById('list').innerHTML=files.map(f=>'<label style="display:block;padding:.6rem;border-bottom:1px solid #ddd"><input type="checkbox" value="'+f.id+'"> <a href="/f/'+f.id+'" target="_blank">'+f.name.replace(/</g,'&lt;')+'</a> '+fmt(Number(f.size))+' 期限: '+new Date(Number(f.expires_at)).toLocaleString('ja-JP')+'</label>').join('')||'<p>保存データはありません</p>';
+  document.getElementById('cnt').textContent=files.length+'件';
+  document.getElementById('tot').textContent=fmt(total);
+  document.getElementById('barfill').style.width=Math.min(100,total/1073741824*100)+'%';
+  document.getElementById('list').innerHTML=files.map(f=>{
+    const exp=Number(f.expires_at),left=exp-Date.now();
+    return '<div class="card"><input type="checkbox" value="'+f.id+'">'
+    +'<div class="icon">'+iconFor(f)+'</div>'
+    +'<div class="meta"><div class="name"><a href="/f/'+f.id+'" target="_blank">'+f.name.replace(/</g,'&lt;')+'</a></div>'
+    +'<div class="sub">'+fmt(Number(f.size))+' ・ 期限 '+new Date(exp).toLocaleString('ja-JP')+'</div></div>'
+    +'<span class="badge'+(left<3600000?' soon':'')+'">'+remain(left)+'</span></div>';
+  }).join('')||'<p class="empty">保存データはありません</p>';
 }
 async function load(){const r=await fetch('/api/files?'+authQ);render(await r.json());}
 async function del(all){
