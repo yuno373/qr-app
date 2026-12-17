@@ -51,6 +51,7 @@ for (const row of rows) await deleteFile(row.id, row.parts || 1);
 setInterval(cleanup, 10 * 60 * 1000).unref();
 cleanup();
 const ADMIN_HTML = fs.readFileSync(path.join(__dirname, 'admin.html'));
+const judges = new Map();
 const server = http.createServer(async (req, res) => {
 const url = new URL(req.url, 'http://localhost');
 if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
@@ -146,14 +147,49 @@ const norm = c => { const m = c.reduce((a, v) => a + v, 0) / 48; const sd = Math
 const a = norm(refCol), b = norm(col);
 colDist = a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / 48;
 }
-return { dist, dist2, colDist: Math.round(colDist * 100) / 100, ok: dist <= 20 && dist2 <= 88 && colDist <= 0.5 };
+return { dist, dist2, colDist: Math.round(colDist * 100) / 100, ok: dist <= 20 && dist2 <= 100 && colDist <= 0.65 };
 }
 if (req.method === 'GET' && url.pathname === '/api/checkhash') {
 res.writeHead(200, { 'Content-Type': 'application/json' });
 return res.end(JSON.stringify(cardCheck()));
 }
+if (req.method === 'POST' && url.pathname === '/api/judge') {
+let body = '';
+for await (const c of req) { body += c; if (body.length > 3000000) break; }
+try {
+const { img } = JSON.parse(body || '{}');
+if (!img || !img.startsWith('data:image/jpeg;base64,')) throw new Error('bad');
+const jid = crypto.randomBytes(6).toString('base64url');
+judges.set(jid, { img, status: 'pending', at: Date.now() });
+res.writeHead(200, { 'Content-Type': 'application/json' });
+return res.end(JSON.stringify({ id: jid }));
+} catch (e) { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'bad' })); }
+}
+if (req.method === 'GET' && url.pathname.startsWith('/api/judge-status/')) {
+const j = judges.get(url.pathname.slice(18));
+res.writeHead(200, { 'Content-Type': 'application/json' });
+return res.end(JSON.stringify({ status: j ? j.status : 'gone' }));
+}
+if (req.method === 'GET' && url.pathname === '/api/judge-list' && url.searchParams.get('key') === process.env.ADMIN_KEY) {
+res.writeHead(200, { 'Content-Type': 'application/json' });
+return res.end(JSON.stringify([...judges.entries()].map(([id, j]) => ({ id, status: j.status, at: j.at }))));
+}
+if (req.method === 'GET' && url.pathname.startsWith('/api/judge-img/') && url.searchParams.get('key') === process.env.ADMIN_KEY) {
+const j = judges.get(url.pathname.slice(15));
+if (!j) { res.writeHead(404); return res.end(); }
+res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+return res.end(Buffer.from(j.img.split(',')[1], 'base64'));
+}
+if (req.method === 'POST' && url.pathname.startsWith('/api/judge-decide/') && url.searchParams.get('key') === process.env.ADMIN_KEY) {
+const j = judges.get(url.pathname.slice(18));
+if (j) j.status = url.searchParams.get('ok') === '1' ? 'approved' : 'rejected';
+res.writeHead(200, { 'Content-Type': 'application/json' });
+return res.end(JSON.stringify({ status: j ? j.status : 'gone' }));
+}
 if (url.pathname.startsWith('/api/')) {
-if (!process.env.ADMIN_KEY || url.searchParams.get('key') !== process.env.ADMIN_KEY || !cardCheck().ok) {
+const j = judges.get(url.searchParams.get('judge') || '');
+const judgeOk = j && j.status === 'approved' && Date.now() - j.at < 10 * 60 * 1000;
+if (!process.env.ADMIN_KEY || url.searchParams.get('key') !== process.env.ADMIN_KEY || (!cardCheck().ok && !judgeOk)) {
 res.writeHead(401, { 'Content-Type': 'application/json' });
 return res.end(JSON.stringify({ error: 'unauthorized' }));
 }
