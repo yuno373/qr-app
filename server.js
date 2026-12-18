@@ -72,7 +72,7 @@ return res.end(index);
       try {
         const { q, memo } = JSON.parse(body || '{}');
         const prompt = 'あなたは発表の質問に答えるサポートです。次の質問に、そのまま声に出して読める短い日本語（2〜3文）で答えてください。分からないことは分からないと言ってください。' + (memo ? '\n発表メモ:\n' + String(memo).slice(0, 4000) : '') + '\n質問: ' + String(q || '').slice(0, 500);
-        const r = await fetch('https://text.pollinations.ai/' + encodeURIComponent(prompt));
+        const r = await fetch('https://text.pollinations.ai/' + encodeURIComponent(prompt) + '?model=openai-fast');
         const answer = (await r.text()).trim();
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ answer }));
