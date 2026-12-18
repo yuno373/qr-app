@@ -16,7 +16,7 @@
 #live{position:fixed;bottom:2vh;left:8vw;right:8vw;color:#667;font-size:2vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style></head><body><div id="wrap">
 <div id="kicker">PRESENTATION</div><div id="title">発表をはじめよう</div>
-<div id="bullets"></div><div id="chart"></div><div id="boxes"></div>
+<div id="bullets"></div><img id="slideimg" style="max-width:60vw;max-height:36vh;border-radius:16px;margin-top:2vh;display:none"><div id="chart"></div><div id="boxes"></div>
 </div><div id="live"></div>
 <script>
 let lastAt=0,lastSlideAt=0;
@@ -28,6 +28,7 @@ function renderSlide(s){
  $('chart').style.display=chart.length?'flex':'none';
  if(chart.length){const max=Math.max(...chart.map(c=>c.value),1);
   $('chart').innerHTML=chart.map(c=>'<div class="bar" style="height:'+Math.max(4,c.value/max*100)+'%"><span>'+c.value+'</span><label>'+(c.label||'')+'</label></div>').join('');}
+ const img=document.getElementById('slideimg'); if(img){if(s.image){img.src=s.image;img.style.display='block';}else img.style.display='none';}
  const boxes=s.boxes||[];
  $('boxes').innerHTML=boxes.map((b,i)=>(i?'<div class="arrow">→</div>':'')+'<div class="box">'+b+'</div>').join('');
 }
