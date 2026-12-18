@@ -17,7 +17,7 @@ async function ask(q){
  try{
   const r=await fetch('/api/qa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,memo:document.getElementById('memo').value})});
   const d=await r.json();
-  if(d.answer)ansEl.textContent=d.answer;
+  for(let i=0;i<120;i++){await new Promise(x=>setTimeout(x,1000));const sr=await fetch('/api/qa-status/'+d.id);const sd=await sr.json();if(sd.answer){ansEl.textContent=sd.answer;break;}}
   statusEl.textContent='聞き取り中（止まらないよ）';
  }catch(e){statusEl.textContent='通信エラー。聞き取りは続けてるよ';}
  busy=false;
