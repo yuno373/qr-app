@@ -49,7 +49,7 @@ function start(){
   heardEl.textContent=final||interim;
   const t=(final||'').trim(); if(t)fetch('/api/stage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})}).catch(()=>{});
   if(t&&isQuestion(t))ask(t);
-  else if(interim.trim().length>=6&&isQuestion(interim)&&Date.now()-window._lastInterim>2500){window._lastInterim=Date.now();ask(interim.trim());}
+  else if(interim.trim().length>=4&&Date.now()-window._lastInterim>1200){window._lastInterim=Date.now();fetch('/api/stage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:interim.trim()})}).catch(()=>{});if(isQuestion(interim))ask(interim.trim());}
  };
  rec.onerror=e=>{statusEl.textContent='聞き取りエラー（'+e.error+'）。自動で再開するよ';};
  rec.onend=()=>{if(running){setTimeout(()=>{try{rec.start()}catch(e){}},200);}};
