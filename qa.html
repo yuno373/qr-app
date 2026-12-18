@@ -1,7 +1,7 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>発表質問サポート</title>
 <style>body{font-family:sans-serif;background:#0b1020;color:#fff;margin:0;padding:20px}h1{font-size:28px}button{font-size:22px;padding:16px 28px;border-radius:14px;border:0;background:#4f7cff;color:#fff;font-weight:700}#status{margin:14px 0;color:#9fd0ff;font-size:18px}#heard{background:#182040;border-radius:14px;padding:14px;min-height:44px;font-size:20px}#answer{background:#fff;color:#111;border-radius:16px;padding:20px;font-size:34px;line-height:1.5;font-weight:700;min-height:120px;margin-top:16px;white-space:pre-wrap}textarea{width:100%;height:110px;font-size:16px;border-radius:12px;padding:10px;box-sizing:border-box;margin-top:16px}.small{color:#aab;font-size:14px}</style></head>
 <body><h1>発表質問サポート（自分だけ見る画面）</h1><p class="small">みんなに見せる画面は /stage を開いてね。話した内容からグラフや図が自動で出るよ。</p>
-<button id="start">音声聞き取りを開始</button>
+<button id="start">音声聞き取りを開始</button> <button id="materialize" style="background:#ff7a1a">具現化</button>
 <div id="status">まだ開始してないよ</div>
 <div class="small">聞き取った言葉</div><div id="heard"></div>
 <div id="answer">質問が来たら、ここに答えが出るよ</div>
@@ -42,5 +42,11 @@ function start(){
  if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});
 }
 document.getElementById('start').onclick=start;
+document.getElementById('materialize').onclick=()=>{
+ const t=heardEl.textContent.trim();
+ if(!t){statusEl.textContent='具現化する発言がまだないよ';return;}
+ fetch('/api/stage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t,materialize:true})}).catch(()=>{});
+ statusEl.textContent='具現化した！みんなの画面に出てるよ';
+};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running){try{rec.start()}catch(e){}}});
 </script></body></html>
