@@ -1,27 +1,29 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>発表質問サポート</title>
-<style>body{font-family:sans-serif;background:#0b1020;color:#fff;margin:0;padding:20px}h1{font-size:28px}button{font-size:22px;padding:16px 28px;border-radius:14px;border:0;background:#4f7cff;color:#fff;font-weight:700}#status{margin:14px 0;color:#9fd0ff;font-size:18px}#heard{background:#182040;border-radius:14px;padding:14px;min-height:44px;font-size:20px}#answer{background:#fff;color:#111;border-radius:16px;padding:20px;font-size:34px;line-height:1.5;font-weight:700;min-height:120px;margin-top:16px;white-space:pre-wrap}textarea{width:100%;height:110px;font-size:16px;border-radius:12px;padding:10px;box-sizing:border-box;margin-top:16px}.small{color:#aab;font-size:14px}*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font-family:-apple-system,'Hiragino Sans',sans-serif;height:100dvh;overflow:hidden}
+<style>body{font-family:sans-serif;background:#0b1020;color:#fff;margin:0;padding:20px}h1{font-size:28px}button{font-size:22px;padding:16px 28px;border-radius:14px;border:0;background:#4f7cff;color:#fff;font-weight:700}#status{margin:14px 0;color:#9fd0ff;font-size:18px}#heard{background:#182040;border-radius:14px;padding:14px;min-height:44px;font-size:20px}#answer{background:#fff;color:#111;border-radius:16px;padding:20px;font-size:34px;line-height:1.5;font-weight:700;min-height:120px;margin-top:16px;white-space:pre-wrap}textarea{width:100%;height:110px;font-size:16px;border-radius:12px;padding:10px;box-sizing:border-box;margin-top:16px}.small{color:#aab;font-size:14px}*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 700px at 80% -10%,#1d2b5c,#000 60%);color:#fff;font-family:-apple-system,'Hiragino Sans',sans-serif;height:100dvh;overflow:hidden}
 #wrap{height:100dvh;width:100vw;display:flex;flex-direction:column;justify-content:center;padding:6vh 8vw}
-#kicker{color:#6ea8ff;font-size:2.2vh;letter-spacing:.3em;font-weight:700}
-#title{font-size:8vh;font-weight:800;line-height:1.15;margin:2vh 0;transition:opacity .3s}
-#bullets{font-size:3.6vh;line-height:1.7;color:#dbe6ff}
-#bullets div{animation:fade .5s}
+#kicker{color:#7db4ff;font-size:2vh;letter-spacing:.35em;font-weight:700}
+#kicker::after{content:'';display:block;width:64px;height:4px;background:linear-gradient(90deg,#4f7cff,#9b5cff);border-radius:2px;margin-top:1.2vh}
+#title{font-size:7.5vh;font-weight:800;line-height:1.15;margin:2.5vh 0;letter-spacing:.01em}
+#bullets{font-size:3.4vh;line-height:1.75;color:#dbe6ff}
+#bullets div{animation:fade .5s;padding-left:1.2em;text-indent:-1.2em}
 @keyframes fade{from{opacity:0;transform:translateY(12px)}to{opacity:1}}
-#chart{display:flex;align-items:flex-end;gap:3vw;height:32vh;margin-top:3vh}
-.bar{flex:1;background:linear-gradient(#6ea8ff,#2b5cff);border-radius:12px 12px 0 0;position:relative;transition:height .6s;min-height:4px}
-.bar span{position:absolute;top:-4.5vh;left:0;right:0;text-align:center;font-size:3vh;font-weight:700}
+#chart{display:flex;align-items:flex-end;gap:3vw;height:30vh;margin-top:4vh}
+.bar{flex:1;background:linear-gradient(#7db4ff,#2b5cff);border-radius:14px 14px 0 0;position:relative;transition:height .6s;min-height:4px;box-shadow:0 10px 40px rgba(43,92,255,.35)}
+.bar span{position:absolute;top:-4.5vh;left:0;right:0;text-align:center;font-size:3vh;font-weight:800}
 .bar label{position:absolute;bottom:-4.5vh;left:0;right:0;text-align:center;font-size:2.2vh;color:#aab}
 #boxes{display:flex;gap:2vw;align-items:center;margin-top:4vh;flex-wrap:wrap}
-.box{background:#141b33;border:2px solid #2b5cff;border-radius:16px;padding:2.5vh 2vw;font-size:3.4vh;font-weight:700;animation:fade .5s}
-.arrow{font-size:4vh;color:#6ea8ff}
-#live{position:fixed;bottom:2vh;left:8vw;right:8vw;color:#667;font-size:2vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.box{background:rgba(20,27,51,.85);border:2px solid #2b5cff;border-radius:18px;padding:2.5vh 2vw;font-size:3.2vh;font-weight:700;animation:fade .5s}
+.arrow{font-size:4vh;color:#7db4ff}
+#slideimg{box-shadow:0 20px 60px rgba(0,0,0,.6);align-self:flex-start}
+#live{position:fixed;bottom:2vh;left:8vw;right:8vw;color:#556;font-size:2vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style></head>
 <body><h1>発表質問サポート</h1><div><button id="modePrivate">自分画面</button> <button id="modeStage" style="background:#111">発表画面（キーノート）</button> <button id="openMonitor" style="background:#0a7">モニター用に別ウィンドウで開く</button></div><p class="small">タブレットは自分画面（ボタン・回答）、モニターには別ウィンドウの発表画面だけを映してね。</p>
 <button id="start">音声聞き取りを開始</button> <button id="materialize" style="background:#ff7a1a">具現化</button> <button id="speaker" style="background:#333">今話してる人: 発表者</button>
 <div id="status">まだ開始してないよ</div>
 <div class="small">聞き取った言葉</div><div id="heard"></div>
 <div id="answer">質問が来たら、ここに答えが出るよ</div>
-<textarea id="memo" placeholder="発表メモ（原稿や内容を貼ると、その内容に沿って答える）"></textarea>
-<script>
+<div class="small" style="margin-top:16px">原稿・発表メモ</div><textarea id="memo" placeholder="原稿・発表メモ（ここに貼ると、その内容に沿って答える）"></textarea>
+<script>const BAD=["ちんこ","まんこ","うんこ","しね","死ね","殺す","バカ","アホ"];function sanitize(t){let x=String(t||"");for(const w of BAD)x=x.split(w).join("");return x;}
 let rec,running=false,lastSent='',busy=false,pending='',speaker='発表者';
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const statusEl=document.getElementById('status'),heardEl=document.getElementById('heard'),ansEl=document.getElementById('answer');
@@ -48,8 +50,8 @@ function start(){
   for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript; if(e.results[i].isFinal)final+=t; else interim+=t;}
   heardEl.textContent=final||interim;
   const t=(final||'').trim(); if(t)fetch('/api/stage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})}).catch(()=>{});
-  if(t&&speaker==='質問者')ask(t);
-  else if(interim.trim().length>=4&&Date.now()-window._lastInterim>1200){window._lastInterim=Date.now();fetch('/api/stage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:interim.trim()})}).catch(()=>{});if(speaker==='質問者')ask(interim.trim());}
+  if(t&&(speaker==='質問者'||isQuestion(t)))ask(t);
+  else if(interim.trim().length>=4&&Date.now()-window._lastInterim>1200){window._lastInterim=Date.now();fetch('/api/stage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:interim.trim()})}).catch(()=>{});if(speaker==='質問者'||isQuestion(interim))ask(interim.trim());}
  };
  rec.onerror=e=>{statusEl.textContent='聞き取りエラー（'+e.error+'）。自動で再開するよ';};
  rec.onend=()=>{if(running){setTimeout(()=>{try{rec.start()}catch(e){}},200);}};
@@ -85,9 +87,9 @@ document.getElementById('materialize').onclick=()=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running){try{rec.start()}catch(e){}}});
 </script><div id="stageView" style="display:none;position:fixed;inset:0;background:#000;z-index:9"><div id="wrap">
 <div id="kicker">PRESENTATION</div><div id="title">発表をはじめよう</div>
-<div id="bullets"></div><img id="slideimg" style="max-width:60vw;max-height:36vh;border-radius:16px;margin-top:2vh;display:none"><div id="chart"></div><div id="boxes"></div>
+<div style="display:flex;gap:4vw;align-items:flex-start"><div style="flex:1"><div id="bullets"></div></div><div id="side" style="width:34vw"></div></div><img id="slideimg" style="width:auto;height:auto;max-width:44vw;max-height:52vh;object-fit:contain;border-radius:16px;margin-top:2vh;display:none;background:#fff"><div id="chart"></div><div id="boxes"></div>
 </div><div id="live"></div>
-<script>
+<script>const BAD=["ちんこ","まんこ","うんこ","しね","死ね","殺す","バカ","アホ"];function sanitize(t){let x=String(t||"");for(const w of BAD)x=x.split(w).join("");return x;}
 let lastAt=0,lastSlideAt=0;
 const $=id=>document.getElementById(id);
 function renderSlide(s){
@@ -97,7 +99,7 @@ function renderSlide(s){
  $('chart').style.display=chart.length?'flex':'none';
  if(chart.length){const max=Math.max(...chart.map(c=>c.value),1);
   $('chart').innerHTML=chart.map(c=>'<div class="bar" style="height:'+Math.max(4,c.value/max*100)+'%"><span>'+c.value+'</span><label>'+(c.label||'')+'</label></div>').join('');}
- const img=document.getElementById('slideimg'); if(img){if(s.image){img.src=s.image;img.style.display='block';}else img.style.display='none';}
+ const img=document.getElementById('slideimg'); const side=document.getElementById('side'); if(side&&img&&img.parentNode!==side)side.appendChild(img); if(img){if(s.image){img.src=s.image;img.style.display='block';}else img.style.display='none';}
  const boxes=s.boxes||[];
  $('boxes').innerHTML=boxes.map((b,i)=>(i?'<div class="arrow">→</div>':'')+'<div class="box">'+b+'</div>').join('');
 }
