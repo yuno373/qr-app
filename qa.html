@@ -13,7 +13,7 @@ const statusEl=document.getElementById('status'),heardEl=document.getElementById
 async function ask(q){
  if(q===lastSent)return; lastSent=q;
  if(busy){pending=q;return;}
- busy=true; statusEl.textContent='答えを考えてる…';
+ busy=true; statusEl.textContent='会話を読みながら先に考えてる…';
  try{
   const r=await fetch('/api/qa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,memo:document.getElementById('memo').value})});
   const d=await r.json();
@@ -34,7 +34,7 @@ function start(){
   heardEl.textContent=final||interim;
   const t=(final||'').trim(); if(t)fetch('/api/stage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})}).catch(()=>{});
   if(t&&isQuestion(t))ask(t);
-  else if(interim.trim().length>=8&&isQuestion(interim))ask(interim.trim());
+  else if(interim.trim().length>=6&&isQuestion(interim)&&Date.now()-window._lastInterim>2500){window._lastInterim=Date.now();ask(interim.trim());}
  };
  rec.onerror=e=>{statusEl.textContent='聞き取りエラー（'+e.error+'）。自動で再開するよ';};
  rec.onend=()=>{if(running){setTimeout(()=>{try{rec.start()}catch(e){}},200);}};
