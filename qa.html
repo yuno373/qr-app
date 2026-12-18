@@ -57,7 +57,20 @@ function start(){
  if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});
 }
 document.getElementById('start').onclick=start;
-document.getElementById('openMonitor').onclick=()=>{window.open(location.pathname+'#stage','stage','width=1280,height=720');};
+document.getElementById('openMonitor').onclick=async()=>{
+ try{
+  if(window.getScreenDetails){
+   const d=await window.getScreenDetails();
+   const ext=d.screens.find(x=>!x.isPrimary)||d.screens[0];
+   const w=window.open(location.pathname+'#stage','stage','left='+ext.availLeft+',top='+ext.availTop+',width='+ext.availWidth+',height='+ext.availHeight);
+   if(w){w.moveTo(ext.availLeft,ext.availTop);w.resizeTo(ext.availWidth,ext.availHeight);}
+   statusEl.textContent='発表画面をモニターに出したよ。タブレットは自分画面のまま。';
+   return;
+  }
+ }catch(e){}
+ window.open(location.pathname+'#stage','stage','width=1280,height=720');
+ statusEl.textContent='別ウィンドウを開いたよ。モニター側へ移して全画面にしてね。';
+};
 if(location.hash==='#stage'){document.getElementById('stageView').style.display='block';}
 document.getElementById('modeStage').onclick=()=>{document.getElementById('stageView').style.display='block';};
 document.getElementById('modePrivate').onclick=()=>{document.getElementById('stageView').style.display='none';};
