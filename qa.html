@@ -89,7 +89,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running){
 <div id="kicker">PRESENTATION</div><div id="title">発表をはじめよう</div>
 <div style="display:flex;gap:4vw;align-items:flex-start"><div style="flex:1"><div id="bullets"></div></div><div id="side" style="width:34vw"></div></div><img id="slideimg" style="width:auto;height:auto;max-width:44vw;max-height:52vh;object-fit:contain;border-radius:16px;margin-top:2vh;display:none;background:#fff"><div id="chart"></div><div id="boxes"></div>
 </div><div id="live"></div>
-<script>const BAD=["ちんこ","まんこ","うんこ","しね","死ね","殺す","バカ","アホ"];function sanitize(t){let x=String(t||"");for(const w of BAD)x=x.split(w).join("");return x;}
+<script>
 let lastAt=0,lastSlideAt=0;
 const $=id=>document.getElementById(id);
 function renderSlide(s){
