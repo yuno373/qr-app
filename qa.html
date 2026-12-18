@@ -15,7 +15,7 @@
 .arrow{font-size:4vh;color:#6ea8ff}
 #live{position:fixed;bottom:2vh;left:8vw;right:8vw;color:#667;font-size:2vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style></head>
-<body><h1>発表質問サポート</h1><div><button id="modePrivate">自分画面</button> <button id="modeStage" style="background:#111">発表画面（キーノート）</button></div><p class="small">同じリンクで切り替え。発表画面はみんなに見せる用、自分画面は回答と具現化ボタン。</p>
+<body><h1>発表質問サポート</h1><div><button id="modePrivate">自分画面</button> <button id="modeStage" style="background:#111">発表画面（キーノート）</button> <button id="openMonitor" style="background:#0a7">モニター用に別ウィンドウで開く</button></div><p class="small">タブレットは自分画面（ボタン・回答）、モニターには別ウィンドウの発表画面だけを映してね。</p>
 <button id="start">音声聞き取りを開始</button> <button id="materialize" style="background:#ff7a1a">具現化</button>
 <div id="status">まだ開始してないよ</div>
 <div class="small">聞き取った言葉</div><div id="heard"></div>
@@ -57,6 +57,8 @@ function start(){
  if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});
 }
 document.getElementById('start').onclick=start;
+document.getElementById('openMonitor').onclick=()=>{window.open(location.pathname+'#stage','stage','width=1280,height=720');};
+if(location.hash==='#stage'){document.getElementById('stageView').style.display='block';}
 document.getElementById('modeStage').onclick=()=>{document.getElementById('stageView').style.display='block';};
 document.getElementById('modePrivate').onclick=()=>{document.getElementById('stageView').style.display='none';};
 document.getElementById('stageView').onclick=()=>{document.getElementById('stageView').style.display='none';};
