@@ -61,6 +61,8 @@ cleanup();
 const ADMIN_HTML = fs.readFileSync(path.join(__dirname, 'admin.html'));
 let QA_HTML = ''; try { QA_HTML = fs.readFileSync(path.join(__dirname, 'qa.html')); } catch (e) {}
 const qaQueue = new Map();
+let STAGE_HTML=''; try{STAGE_HTML=fs.readFileSync(path.join(__dirname,'stage.html'));}catch(e){}
+let stageText='',stageAt=0,stageSlide=null,stageSlideAt=0;
 const judges = new Map();
 let warmAt = 0;
 
@@ -107,6 +109,26 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({ ok: !!item }));
     });
     return;
+  }
+  if (req.method === 'GET' && url.pathname === '/stage') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end(STAGE_HTML);
+  }
+  if (req.method === 'POST' && url.pathname === '/api/stage') {
+    let body=''; req.on('data',c=>{body+=c;}); req.on('end',()=>{
+      try{ stageText=String(JSON.parse(body||'{}').text||'').slice(0,1000); stageAt=Date.now(); }catch(e){}
+      res.writeHead(200,{'Content-Type':'application/json'}); res.end('{}');
+    }); return;
+  }
+  if (req.method === 'GET' && url.pathname === '/api/stage-latest') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end(JSON.stringify({ text: stageText, at: stageAt, slide: stageSlide, slideAt: stageSlideAt }));
+  }
+  if (req.method === 'POST' && url.pathname === '/api/stage-slide' && url.searchParams.get('key') === process.env.ADMIN_KEY) {
+    let body=''; req.on('data',c=>{body+=c;}); req.on('end',()=>{
+      try{ stageSlide=JSON.parse(body||'{}'); stageSlideAt=Date.now(); }catch(e){}
+      res.writeHead(200,{'Content-Type':'application/json'}); res.end('{}');
+    }); return;
   }
   if (req.method === 'POST' && url.pathname === '/upload') {
     if (!SB_URL || !SB_KEY) { res.writeHead(500, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'storage not configured' })); }
