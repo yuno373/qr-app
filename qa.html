@@ -1,6 +1,21 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>発表質問サポート</title>
-<style>body{font-family:sans-serif;background:#0b1020;color:#fff;margin:0;padding:20px}h1{font-size:28px}button{font-size:22px;padding:16px 28px;border-radius:14px;border:0;background:#4f7cff;color:#fff;font-weight:700}#status{margin:14px 0;color:#9fd0ff;font-size:18px}#heard{background:#182040;border-radius:14px;padding:14px;min-height:44px;font-size:20px}#answer{background:#fff;color:#111;border-radius:16px;padding:20px;font-size:34px;line-height:1.5;font-weight:700;min-height:120px;margin-top:16px;white-space:pre-wrap}textarea{width:100%;height:110px;font-size:16px;border-radius:12px;padding:10px;box-sizing:border-box;margin-top:16px}.small{color:#aab;font-size:14px}</style></head>
-<body><h1>発表質問サポート（自分だけ見る画面）</h1><p class="small">みんなに見せる画面は /stage を開いてね。話した内容からグラフや図が自動で出るよ。</p>
+<style>body{font-family:sans-serif;background:#0b1020;color:#fff;margin:0;padding:20px}h1{font-size:28px}button{font-size:22px;padding:16px 28px;border-radius:14px;border:0;background:#4f7cff;color:#fff;font-weight:700}#status{margin:14px 0;color:#9fd0ff;font-size:18px}#heard{background:#182040;border-radius:14px;padding:14px;min-height:44px;font-size:20px}#answer{background:#fff;color:#111;border-radius:16px;padding:20px;font-size:34px;line-height:1.5;font-weight:700;min-height:120px;margin-top:16px;white-space:pre-wrap}textarea{width:100%;height:110px;font-size:16px;border-radius:12px;padding:10px;box-sizing:border-box;margin-top:16px}.small{color:#aab;font-size:14px}*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font-family:-apple-system,'Hiragino Sans',sans-serif;height:100vh;overflow:hidden}
+#wrap{height:100%;display:flex;flex-direction:column;justify-content:center;padding:6vh 8vw}
+#kicker{color:#6ea8ff;font-size:2.2vh;letter-spacing:.3em;font-weight:700}
+#title{font-size:8vh;font-weight:800;line-height:1.15;margin:2vh 0;transition:opacity .3s}
+#bullets{font-size:3.6vh;line-height:1.7;color:#dbe6ff}
+#bullets div{animation:fade .5s}
+@keyframes fade{from{opacity:0;transform:translateY(12px)}to{opacity:1}}
+#chart{display:flex;align-items:flex-end;gap:3vw;height:32vh;margin-top:3vh}
+.bar{flex:1;background:linear-gradient(#6ea8ff,#2b5cff);border-radius:12px 12px 0 0;position:relative;transition:height .6s;min-height:4px}
+.bar span{position:absolute;top:-4.5vh;left:0;right:0;text-align:center;font-size:3vh;font-weight:700}
+.bar label{position:absolute;bottom:-4.5vh;left:0;right:0;text-align:center;font-size:2.2vh;color:#aab}
+#boxes{display:flex;gap:2vw;align-items:center;margin-top:4vh;flex-wrap:wrap}
+.box{background:#141b33;border:2px solid #2b5cff;border-radius:16px;padding:2.5vh 2vw;font-size:3.4vh;font-weight:700;animation:fade .5s}
+.arrow{font-size:4vh;color:#6ea8ff}
+#live{position:fixed;bottom:2vh;left:8vw;right:8vw;color:#667;font-size:2vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style></head>
+<body><h1>発表質問サポート</h1><div><button id="modePrivate">自分画面</button> <button id="modeStage" style="background:#111">発表画面（キーノート）</button></div><p class="small">同じリンクで切り替え。発表画面はみんなに見せる用、自分画面は回答と具現化ボタン。</p>
 <button id="start">音声聞き取りを開始</button> <button id="materialize" style="background:#ff7a1a">具現化</button>
 <div id="status">まだ開始してないよ</div>
 <div class="small">聞き取った言葉</div><div id="heard"></div>
@@ -42,6 +57,9 @@ function start(){
  if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});
 }
 document.getElementById('start').onclick=start;
+document.getElementById('modeStage').onclick=()=>{document.getElementById('stageView').style.display='block';};
+document.getElementById('modePrivate').onclick=()=>{document.getElementById('stageView').style.display='none';};
+document.getElementById('stageView').onclick=()=>{document.getElementById('stageView').style.display='none';};
 document.getElementById('materialize').onclick=()=>{
  const t=heardEl.textContent.trim();
  if(!t){statusEl.textContent='具現化する発言がまだないよ';return;}
@@ -49,4 +67,40 @@ document.getElementById('materialize').onclick=()=>{
  statusEl.textContent='具現化した！みんなの画面に出てるよ';
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running){try{rec.start()}catch(e){}}});
-</script></body></html>
+</script><div id="stageView" style="display:none;position:fixed;inset:0;background:#000;z-index:9"><div id="wrap">
+<div id="kicker">PRESENTATION</div><div id="title">発表をはじめよう</div>
+<div id="bullets"></div><div id="chart"></div><div id="boxes"></div>
+</div><div id="live"></div>
+<script>
+let lastAt=0,lastSlideAt=0;
+const $=id=>document.getElementById(id);
+function renderSlide(s){
+ if(s.title)$('title').textContent=s.title;
+ $('bullets').innerHTML=(s.bullets||[]).map(b=>'<div>・'+b+'</div>').join('');
+ const chart=s.chart||[];
+ $('chart').style.display=chart.length?'flex':'none';
+ if(chart.length){const max=Math.max(...chart.map(c=>c.value),1);
+  $('chart').innerHTML=chart.map(c=>'<div class="bar" style="height:'+Math.max(4,c.value/max*100)+'%"><span>'+c.value+'</span><label>'+(c.label||'')+'</label></div>').join('');}
+ const boxes=s.boxes||[];
+ $('boxes').innerHTML=boxes.map((b,i)=>(i?'<div class="arrow">→</div>':'')+'<div class="box">'+b+'</div>').join('');
+}
+function localSlide(text){
+ // 即時生成: 数字→グラフ、接続詞→図、文→タイトルと箇条書き
+ const nums=[...text.matchAll(/([^\d、。]{0,8}?)(\d+(?:\.\d+)?)\s*(%|パーセント|円|人|個|倍|度|年|月|日|kg|g|cm|mm|m|km)?/g)]
+   .map(m=>({label:(m[1]||'').replace(/^[はがをにのへと、]/,'')+(m[3]||''),value:parseFloat(m[2])})).filter(c=>c.value>0).slice(0,6);
+ const parts=text.split(/、|。|だから|なので|つまり|そして|次に|まず/).map(s=>s.trim()).filter(s=>s.length>=2);
+ const title=parts[0]||text;
+ const bullets=parts.slice(1,4);
+ const boxes=parts.length>=3&&nums.length<2?parts.slice(0,4).map(s=>s.slice(0,14)):[];
+ renderSlide({title:title.slice(0,40),bullets,chart:nums.length>=2?nums:[],boxes});
+}
+async function poll(){
+ try{
+  const r=await fetch('/api/stage-latest');const d=await r.json();
+  if(d.text&&d.at>lastAt){lastAt=d.at;$('live').textContent=d.text;localSlide(d.text);}
+  if(d.slide&&d.slideAt>lastSlideAt&&d.slideAt>=lastAt-1000){lastSlideAt=d.slideAt;renderSlide(d.slide);}
+ }catch(e){}
+ setTimeout(poll,400);
+}
+poll();
+</script></div></body></html>
