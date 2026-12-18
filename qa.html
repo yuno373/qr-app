@@ -16,13 +16,13 @@
 #live{position:fixed;bottom:2vh;left:8vw;right:8vw;color:#667;font-size:2vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style></head>
 <body><h1>発表質問サポート</h1><div><button id="modePrivate">自分画面</button> <button id="modeStage" style="background:#111">発表画面（キーノート）</button> <button id="openMonitor" style="background:#0a7">モニター用に別ウィンドウで開く</button></div><p class="small">タブレットは自分画面（ボタン・回答）、モニターには別ウィンドウの発表画面だけを映してね。</p>
-<button id="start">音声聞き取りを開始</button> <button id="materialize" style="background:#ff7a1a">具現化</button>
+<button id="start">音声聞き取りを開始</button> <button id="materialize" style="background:#ff7a1a">具現化</button> <button id="speaker" style="background:#333">今話してる人: 発表者</button>
 <div id="status">まだ開始してないよ</div>
 <div class="small">聞き取った言葉</div><div id="heard"></div>
 <div id="answer">質問が来たら、ここに答えが出るよ</div>
 <textarea id="memo" placeholder="発表メモ（原稿や内容を貼ると、その内容に沿って答える）"></textarea>
 <script>
-let rec,running=false,lastSent='',busy=false,pending='';
+let rec,running=false,lastSent='',busy=false,pending='',speaker='発表者';
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const statusEl=document.getElementById('status'),heardEl=document.getElementById('heard'),ansEl=document.getElementById('answer');
 async function ask(q){
@@ -30,7 +30,7 @@ async function ask(q){
  if(busy){pending=q;return;}
  busy=true; statusEl.textContent='会話を読みながら先に考えてる…';
  try{
-  const r=await fetch('/api/qa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,memo:document.getElementById('memo').value})});
+  const r=await fetch('/api/qa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,memo:document.getElementById('memo').value,speaker})});
   const d=await r.json();
   for(let i=0;i<120;i++){await new Promise(x=>setTimeout(x,1000));const sr=await fetch('/api/qa-status/'+d.id);const sd=await sr.json();if(sd.answer){ansEl.textContent=sd.answer;break;}}
   statusEl.textContent='聞き取り中（止まらないよ）';
@@ -48,8 +48,8 @@ function start(){
   for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript; if(e.results[i].isFinal)final+=t; else interim+=t;}
   heardEl.textContent=final||interim;
   const t=(final||'').trim(); if(t)fetch('/api/stage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})}).catch(()=>{});
-  if(t&&isQuestion(t))ask(t);
-  else if(interim.trim().length>=4&&Date.now()-window._lastInterim>1200){window._lastInterim=Date.now();fetch('/api/stage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:interim.trim()})}).catch(()=>{});if(isQuestion(interim))ask(interim.trim());}
+  if(t&&speaker==='質問者')ask(t);
+  else if(interim.trim().length>=4&&Date.now()-window._lastInterim>1200){window._lastInterim=Date.now();fetch('/api/stage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:interim.trim()})}).catch(()=>{});if(speaker==='質問者')ask(interim.trim());}
  };
  rec.onerror=e=>{statusEl.textContent='聞き取りエラー（'+e.error+'）。自動で再開するよ';};
  rec.onend=()=>{if(running){setTimeout(()=>{try{rec.start()}catch(e){}},200);}};
@@ -75,6 +75,7 @@ if(location.hash==='#stage'){document.getElementById('stageView').style.display=
 document.getElementById('modeStage').onclick=()=>{document.getElementById('stageView').style.display='block';};
 document.getElementById('modePrivate').onclick=()=>{document.getElementById('stageView').style.display='none';};
 document.getElementById('stageView').onclick=()=>{document.getElementById('stageView').style.display='none';};
+document.getElementById('speaker').onclick=()=>{speaker=speaker==='発表者'?'質問者':'発表者';document.getElementById('speaker').textContent='今話してる人: '+speaker;};
 document.getElementById('materialize').onclick=()=>{
  const t=heardEl.textContent.trim();
  if(!t){statusEl.textContent='具現化する発言がまだないよ';return;}
