@@ -51,15 +51,39 @@ for (const row of rows) await deleteFile(row.id, row.parts || 1);
 setInterval(cleanup, 10 * 60 * 1000).unref();
 cleanup();
 const ADMIN_HTML = fs.readFileSync(path.join(__dirname, 'admin.html'));
+let QA_HTML = ''; try { QA_HTML = fs.readFileSync(path.join(__dirname, 'qa.html')); } catch (e) {}
 const judges = new Map();
 let warmAt = 0;
 const server = http.createServer(async (req, res) => {
 const url = new URL(req.url, 'http://localhost');
+  
 if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
 res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
 return res.end(index);
 }
-if (req.method === 'POST' && url.pathname === '/upload') {
+  if (req.method === 'GET' && url.pathname === '/qa') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end(QA_HTML);
+  }
+  if (req.method === 'POST' && url.pathname === '/api/qa') {
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 20000) req.destroy(); });
+    req.on('end', async () => {
+      try {
+        const { q, memo } = JSON.parse(body || '{}');
+        const prompt = 'あなたは発表の質問に答えるサポートです。次の質問に、そのまま声に出して読める短い日本語（2〜3文）で答えてください。分からないことは分からないと言ってください。' + (memo ? '\n発表メモ:\n' + String(memo).slice(0, 4000) : '') + '\n質問: ' + String(q || '').slice(0, 500);
+        const r = await fetch('https://text.pollinations.ai/' + encodeURIComponent(prompt));
+        const answer = (await r.text()).trim();
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ answer }));
+      } catch (e) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'qa failed' }));
+      }
+    });
+    return;
+  }
+  if (req.method === 'POST' && url.pathname === '/upload') {
 if (!SB_URL || !SB_KEY) { res.writeHead(500, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'storage not configured' })); }
 const name = (url.searchParams.get('name') || 'file').slice(0, 200);
 const type = (url.searchParams.get('type') || 'application/octet-stream').slice(0, 100);
