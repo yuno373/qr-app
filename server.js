@@ -173,16 +173,34 @@ const server = http.createServer(async (req, res) => {
       return;
     }
   }
-  if (req.method === 'GET' && url.pathname.startsWith('/f/')) {
+  if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname.startsWith('/f/')) {
     const id = url.pathname.slice(3);
     try {
       const r = await sbFetch('/rest/v1/qr_files?id=eq.' + encodeURIComponent(id) + '&select=*', { headers: sbHeaders() });
       const rows = await r.json();
       const f = rows[0];
-      if (!f || Number(f.expires_at) <= Date.now()) {
+      const now = Date.now();
+      if (!f || Number(f.expires_at) <= now) {
         if (f) deleteFile(f.id, f.parts || 1);
-        res.writeHead(410, { 'Content-Type': 'text/html; charset=utf-8' });
-        return res.end('<!doctype html><html lang="ja"><meta charset="utf-8"><title>期限切れ</title><body style="font-family:sans-serif;padding:2rem"><h1>このリンクは期限切れです</h1><p>ファイルは期限が来ると自動削除されます。もう一度QRコードを作成してください。</p></body></html>');
+        res.writeHead(410, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(req.method === 'HEAD' ? undefined : '<!doctype html><html lang="ja"><meta charset="utf-8"><title>期限切れ</title><body style="font-family:sans-serif;padding:2rem"><h1>このリンクは期限切れです</h1><p>ファイルは期限が来ると自動削除されます。もう一度QRコードを作成してください。</p></body></html>');
+      }
+      // Same-device cache only until expiry: repeated previews/downloads on one
+      // device must not re-spend Render bandwidth, and nothing may be served
+      // from cache after the link expires (max-age ends at expiry, then
+      // must-revalidate forces a fresh check that returns 410 above).
+      const expiresAt = Number(f.expires_at);
+      const maxAge = Math.max(0, Math.floor((expiresAt - now) / 1000));
+      const etag = '"' + id + '-' + Number(f.size) + '"';
+      const cacheHeaders = {
+        'Cache-Control': 'private, max-age=' + maxAge + ', must-revalidate',
+        'Expires': new Date(expiresAt).toUTCString(),
+        'ETag': etag
+      };
+      const inm = req.headers['if-none-match'];
+      if (!req.headers.range && inm && inm.split(',').map(s => s.trim().replace(/^W\//, '')).includes(etag)) {
+        res.writeHead(304, cacheHeaders);
+        return res.end();
       }
       const size = Number(f.size);
       const disp = (url.searchParams.get('dl') === '1' ? 'attachment' : 'inline') + "; filename*=UTF-8''" + encodeURIComponent(f.name || 'file');
@@ -200,11 +218,12 @@ const server = http.createServer(async (req, res) => {
         'Content-Length': end - start + 1,
         'Content-Disposition': disp,
         'Accept-Ranges': 'bytes',
-        'Cache-Control': 'private, max-age=0',
         'X-Content-Type-Options': 'nosniff'
       };
+      Object.assign(headers, cacheHeaders);
       if (status === 206) headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + size;
       res.writeHead(status, headers);
+      if (req.method === 'HEAD') return res.end();
       const firstPart = Math.floor(start / PART), lastPart = Math.floor(end / PART);
       for (let i = firstPart; i <= lastPart; i++) {
         const pr = await sbFetch('/storage/v1/object/' + BUCKET + '/' + id + '/' + i, { headers: sbHeaders() });
